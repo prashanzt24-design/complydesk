@@ -139,7 +139,10 @@ export function validateLookups(input: Record<string, unknown>): string[] {
     if (list.length > 500) errors.push(`${key} has too many entries`);
     const seen = new Set<string>();
     list.forEach((item, i) => {
-      if (typeof item !== "object" || item === null) return errors.push(`${key}[${i}] must be an object`);
+      if (typeof item !== "object" || item === null) {
+        errors.push(`${key}[${i}] must be an object`);
+        return;
+      }
       const it = item as Record<string, unknown>;
       if (typeof it.code !== "string" || !/^[A-Z0-9_]{1,60}$/.test(it.code)) errors.push(`${key}[${i}].code must use A–Z, 0–9 and _`);
       if (typeof it.label !== "string" || !it.label.trim()) errors.push(`${key}[${i}].label is required`);
