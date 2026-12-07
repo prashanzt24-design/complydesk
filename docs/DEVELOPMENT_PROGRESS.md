@@ -19,23 +19,23 @@ Last updated: 2026-12-07. Branch: `claude/affectionate-brown-csmyax`.
 
 | # | Phase | Status |
 |---|---|---|
-| 1 | Project setup and repo structure | Done (backend, console). Android module not created |
-| 2 | Data model and Firestore schema | Done |
-| 3 | Authentication and roles (custom claims, company membership) | Done on backend and console |
-| 4 | Company, establishment and user management | Done on backend and console |
-| 5 | Configurable lookups (states, acts, categories, etc.) | Done |
-| 6 | Compliance definition library with versioned approval | Done |
-| 7 | Rule engine and applicability evaluation | Done |
-| 8 | Recommendations from templates | Done |
-| 9 | Obligation generation (periodic and event-based) | Done |
-| 10 | Workflow (assign, draft, submit, approve, reject, reopen) | Done |
-| 11 | Evidence upload and verification | Done |
-| 12 | Notifications and reminders, daily maintenance | Done on backend. Android push and local reminders pending |
-| 13 | Audit log | Done |
-| 14 | Admin console (14 modules) | Done |
-| 15 | Android client app | Not started |
-| 16 | Offline support and sync (Room, WorkManager) | Not started |
-| 17 | Testing, hardening and release | Backend and rules tests done. Android tests and release steps pending |
+| 1 | Project foundation and architecture | Done for backend and console. Android module not created |
+| 2 | Authentication and role-based access | Done on backend, rules and console. Android pending |
+| 3 | Company and establishment master | Done on backend and console |
+| 4 | Compliance Definitions (versioned, approved) | Done |
+| 5 | Admin configuration and rule builder | Done |
+| 6 | Rule-based compliance recommendations | Done |
+| 7 | Applicability engine | Done |
+| 8 | Obligation generation | Done |
+| 9 | Maker–Checker–Approver workflow | Done on backend and console. Android screens pending |
+| 10 | Evidence management | Done on backend. Android upload pending |
+| 11 | Compliance calendar | Due dates and holiday shifting done. Calendar UI (Android) pending |
+| 12 | Dashboard | Console dashboard done. Android dashboard pending |
+| 13 | Reports | Console tables with CSV export done. Android reports pending |
+| 14 | Notifications | Backend notifications and daily reminders done. Android push and local reminders pending |
+| 15 | Offline synchronization (Room, WorkManager) | Not started |
+| 16 | Audit trail and security hardening | Audit trail and rules done. App Check pending |
+| 17 | Testing and release preparation | Backend and rules tests done. Android tests and release steps pending |
 
 ## Known gaps and next steps
 
