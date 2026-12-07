@@ -1,0 +1,25 @@
+{
+  "name": "complydesk-functions",
+  "private": true,
+  "description": "ComplyDesk server-authoritative backend (Cloud Functions for Firebase)",
+  "main": "lib/index.js",
+  "engines": { "node": "22" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run test/domain",
+    "test:integration": "vitest run test/integration",
+    "seed": "node lib/scripts/seed.js",
+    "grant-super-admin": "node lib/scripts/grantSuperAdmin.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0",
+    "firebase-functions": "^7.0.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "firebase": "^12.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}
