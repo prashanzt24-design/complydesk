@@ -78,7 +78,7 @@ function listingFields(c: DefinitionContent) {
 }
 
 /** Validates content against configured lookups and the statutory reference, throwing field errors. */
-async function validateOrThrow(content: DefinitionContent): Promise<void> {
+export async function validateOrThrow(content: DefinitionContent): Promise<void> {
   const lookups = await loadLookups();
   const errors = validateDefinitionContent(content, lookupCodes(lookups));
   if (content.statutoryReferenceId) {
@@ -103,7 +103,7 @@ async function duplicateWarnings(companyId: string, content: DefinitionContent, 
 }
 
 /** Creates a new definition with version 1 pending approval, reserving its code. Runs inside a transaction. */
-async function createInTx(tx: Transaction, caller: CompanyCaller, content: DefinitionContent, auditAction: string, extra: Record<string, unknown> = {}): Promise<string> {
+export async function createInTx(tx: Transaction, caller: CompanyCaller, content: DefinitionContent, auditAction: string, extra: Record<string, unknown> = {}): Promise<string> {
   const codeDoc = codeRef(caller.companyId, content.code);
   const taken = await tx.get(codeDoc);
   if (taken.exists) throw fail.exists(`A compliance definition with code ${content.code} already exists`);
