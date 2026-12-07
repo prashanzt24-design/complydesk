@@ -1,0 +1,185 @@
+rules_version = '2';
+
+// ComplyDesk Firestore rules.
+//
+// Clients only READ. Every change goes through Cloud Functions, which use the
+// Admin SDK and enforce roles, workflow rules and audit logging. The single
+// exception is marking one's own notifications as read.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function activeUser() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().get('active', true) == true;
+    }
+
+    function superAdmin() {
+      return activeUser() && userDoc().get('superAdmin', false) == true;
+    }
+
+    function memberPath(companyId) {
+      return /databases/$(database)/documents/companies/$(companyId)/members/$(request.auth.uid);
+    }
+
+    function member(companyId) {
+      return get(memberPath(companyId)).data;
+    }
+
+    function companyActive(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)).data.get('status', 'ACTIVE') == 'ACTIVE';
+    }
+
+    function activeMember(companyId) {
+      return activeUser()
+        && exists(memberPath(companyId))
+        && member(companyId).get('active', false) == true
+        && companyActive(companyId);
+    }
+
+    function hasAnyRole(companyId, roles) {
+      return activeMember(companyId) && member(companyId).get('roles', []).hasAny(roles);
+    }
+
+    // Empty establishmentIds = access to every establishment. Company-level
+    // records (establishmentId == null) need access to every establishment.
+    function canSeeEstablishment(companyId, establishmentId) {
+      return superAdmin()
+        || (activeMember(companyId)
+            && (member(companyId).get('establishmentIds', []).size() == 0
+                || (establishmentId != null && establishmentId in member(companyId).get('establishmentIds', []))));
+    }
+
+    function companyReader(companyId) {
+      return superAdmin() || activeMember(companyId);
+    }
+
+    function companyAdmin(companyId) {
+      return superAdmin() || hasAnyRole(companyId, ['COMPANY_ADMIN']);
+    }
+
+    // ---------------------------------------------------------------- users
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || superAdmin());
+      allow write: if false;
+
+      match /notifications/{notificationId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        // Only the read flag may change, and only to true.
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt'])
+          && request.resource.data.read == true
+          && request.resource.data.readAt == request.time;
+        allow create, delete: if false;
+      }
+    }
+
+    // ------------------------------------------------ platform configuration
+    match /config/{docId} {
+      allow read: if activeUser();
+      allow write: if false;
+    }
+
+    match /statutoryReferences/{id} {
+      allow read: if activeUser();
+      allow write: if false;
+    }
+
+    match /complianceTemplates/{id} {
+      allow read: if superAdmin() || (activeUser() && resource.data.active == true);
+      allow write: if false;
+    }
+
+    // ----------------------------------------------------------- companies
+    match /companies/{companyId} {
+      allow read: if companyReader(companyId);
+      allow write: if false;
+
+      match /members/{uid} {
+        allow read: if companyReader(companyId);
+        allow write: if false;
+      }
+
+      match /establishments/{establishmentId} {
+        allow read: if companyReader(companyId);
+        allow write: if false;
+      }
+
+      match /definitions/{definitionId} {
+        allow read: if companyReader(companyId);
+        allow write: if false;
+
+        match /versions/{version} {
+          allow read: if companyReader(companyId);
+          allow write: if false;
+        }
+      }
+
+      match /definitionCodes/{code} {
+        allow read: if companyAdmin(companyId);
+        allow write: if false;
+      }
+
+      match /recommendations/{templateId} {
+        allow read: if companyAdmin(companyId);
+        allow write: if false;
+      }
+
+      match /applicability/{id} {
+        allow read: if superAdmin() || hasAnyRole(companyId, ['COMPANY_ADMIN', 'COMPLIANCE_MANAGER', 'AUDITOR']);
+        allow write: if false;
+      }
+
+      match /obligations/{obligationId} {
+        function obligation() {
+          return get(/databases/$(database)/documents/companies/$(companyId)/obligations/$(obligationId)).data;
+        }
+
+        allow read: if canSeeEstablishment(companyId, resource.data.establishmentId);
+        allow write: if false;
+
+        match /history/{entryId} {
+          allow read: if canSeeEstablishment(companyId, obligation().establishmentId);
+          allow write: if false;
+        }
+
+        match /submissions/{version} {
+          allow read: if canSeeEstablishment(companyId, obligation().establishmentId);
+          allow write: if false;
+        }
+
+        match /evidence/{evidenceId} {
+          allow read: if canSeeEstablishment(companyId, obligation().establishmentId);
+          allow write: if false;
+        }
+
+        // Idempotency records are internal.
+        match /requests/{requestId} {
+          allow read, write: if false;
+        }
+      }
+    }
+
+    // ------------------------------------------------------------ audit log
+    // Append-only and written only by the backend. Readers must filter by
+    // companyId in their query.
+    match /auditLogs/{entryId} {
+      allow read: if superAdmin()
+        || (resource.data.companyId != null
+            && hasAnyRole(resource.data.companyId, ['COMPANY_ADMIN', 'COMPLIANCE_MANAGER', 'AUDITOR']));
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

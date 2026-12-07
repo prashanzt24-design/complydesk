@@ -1,0 +1,43 @@
+rules_version = '2';
+
+// ComplyDesk Storage rules.
+//
+// Evidence lives at evidence/{companyId}/{obligationId}/{evidenceId}/{fileName}.
+// No public URLs are issued. Uploads are only accepted for an evidence record
+// the backend created (status PENDING_UPLOAD) for the same user, with the
+// declared size and content type. Downloads need an active membership with
+// access to the obligation's establishment. Files are never changed or deleted
+// by clients.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    match /evidence/{companyId}/{obligationId}/{evidenceId}/{fileName} {
+
+      function evidence() {
+        return firestore.get(/databases/(default)/documents/companies/$(companyId)/obligations/$(obligationId)/evidence/$(evidenceId)).data;
+      }
+
+      function member() {
+        return firestore.get(/databases/(default)/documents/companies/$(companyId)/members/$(request.auth.uid)).data;
+      }
+
+      allow create: if request.auth != null
+        && evidence().uploaderId == request.auth.uid
+        && evidence().status == 'PENDING_UPLOAD'
+        && evidence().storagePath == 'evidence/' + companyId + '/' + obligationId + '/' + evidenceId + '/' + fileName
+        && request.resource.size == evidence().sizeBytes
+        && request.resource.contentType == evidence().contentType;
+
+      allow read: if request.auth != null
+        && member().get('active', false) == true
+        && (member().get('establishmentIds', []).size() == 0
+            || evidence().establishmentId in member().get('establishmentIds', []));
+
+      allow update, delete: if false;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
