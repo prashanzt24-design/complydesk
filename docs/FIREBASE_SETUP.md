@@ -82,7 +82,7 @@ The web API key identifies the project; it is not a secret. Access is controlled
 
 ## 6. Android app
 
-When the Android app is added: register an Android app in the Firebase console with its package name, download `google-services.json` into `android/app/` (it is git-ignored), and build. See `DEVELOPMENT_PROGRESS.md` for status.
+Register an Android app in the Firebase console with package name `com.complydesk.app`. The app does not use `google-services.json`: copy `android/local.properties.example` to `android/local.properties` and fill in the project id, the Android app's API key and app id, and the storage bucket. See `android/README.md`.
 
 ## 7. First-time configuration in the console
 

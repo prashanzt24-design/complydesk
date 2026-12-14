@@ -40,7 +40,7 @@
 
 ## Android app
 
-- [ ] Add `google-services.json` for the production app (not committed).
+- [ ] Put the production Firebase values in `local.properties` or CI properties (not committed); `complydesk.useEmulators=false`.
 - [ ] Release signing key in a secure store, Play App Signing enabled.
 - [ ] R8 minification on, with rules checked.
 - [ ] Unit and UI tests pass. Test offline mode and sync on a real device.

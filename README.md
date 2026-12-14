@@ -13,7 +13,7 @@ It manages admin-configured compliance definitions, rule-based applicability and
 | `backend/functions/` | Cloud Functions for Firebase (TypeScript). The server-authoritative business logic: domain engine (`src/domain`), services and callable APIs. | Implemented and tested |
 | `backend/firestore.rules`, `backend/storage.rules`, `backend/firestore.indexes.json` | Security rules and indexes | Implemented and tested |
 | `admin_console/` | Admin web console (React + Vite), hosted on Firebase Hosting | Implemented, browser-tested against emulators |
-| `android/` | Native Android app (Kotlin, Jetpack Compose, Room, WorkManager) | Not started (see `docs/DEVELOPMENT_PROGRESS.md`) |
+| `android/` | Native Android app (Kotlin, Jetpack Compose, Room, WorkManager). See `android/README.md` | Built; unit tested; not yet run against a live backend |
 | `docs/` | Product, architecture, schema, setup, security, testing and release documents | Current |
 | `complydesk/` | Earlier Flutter starter (login screen with hard-coded credentials). Not used; kept until the Android app replaces it. | Superseded |
 | `firebase.json` | Firebase project configuration (functions, rules, hosting, emulators) | |

@@ -56,9 +56,14 @@
 
 React 19 + Vite + react-router, plain CSS. `lib/session.tsx` tracks the signed-in user and the selected company; `lib/hooks.ts` gives live Firestore reads with loading and error states; `lib/api.ts` wraps callables and turns errors into readable messages. Pages live in `src/pages`, shared UI (tables with search/sort/paging, dialogs with required reasons, rule builder, definition form) in `src/components`.
 
-## Android app (planned, not yet built)
+## Android app
 
-Kotlin, Jetpack Compose, Material 3, Navigation Compose, MVVM with repositories and use cases, Coroutines and Flow, Room for cached definitions, obligations, company data, drafts, pending operations and local notifications, WorkManager for synchronisation. Writes go through the same callables (`transitionObligation` with `clientRequestId`, evidence upload flow); manual dependency injection to keep the project simple.
+Kotlin, Jetpack Compose, Material 3, Navigation Compose, MVVM, Coroutines and Flow, Room, WorkManager, manual dependency injection (`AppContainer`). Details in `android/README.md`.
+
+- **Room is the source of truth for screens.** `LiveSync` copies server-confirmed Firestore snapshots (obligations the user may see, establishments, members, lookups, system settings, notifications) into Room; screens observe Room, so the app works offline.
+- **Writes are queued.** Workflow actions and evidence uploads/withdrawals go into `pending_operations` and `SyncWorker` sends them in order through the callables, using the operation id as `clientRequestId` and the predicted status as `expectedStatus`. Refusals are shown with the server's reason and can be retried or discarded.
+- **Business rules are mirrored, not trusted.** `domain/WorkflowRules.kt` mirrors `decideTransition` only to choose which actions to offer and to explain refusals; the server decides.
+- **Reminders.** A 4-hourly `BackgroundWorker` refreshes data, shows new server notifications and posts local due-date reminders once each.
 
 ## Decisions
 

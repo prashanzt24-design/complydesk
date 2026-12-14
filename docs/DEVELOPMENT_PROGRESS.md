@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated: 2026-12-07. Branch: `claude/affectionate-brown-csmyax`.
+Last updated: 2026-12-14. Branch: `claude/affectionate-brown-csmyax`.
 
 ## Summary
 
@@ -12,34 +12,37 @@ Last updated: 2026-12-07. Branch: `claude/affectionate-brown-csmyax`.
 | Seed and super-admin scripts | Done |
 | Admin web console (React) | Done, built and smoke-tested against emulators |
 | Documentation | Done (this set) |
-| Android app (Kotlin, Compose, Room, WorkManager) | **Not started** |
+| Android app (Kotlin, Compose, Room, WorkManager) | Built: all screens, offline queue and sync, reminders. Unit tested and lint clean; not yet run against emulators or a device |
 | Deployment to a real Firebase project | Not done (see RELEASE_CHECKLIST.md) |
 
 ## Phases
 
 | # | Phase | Status |
 |---|---|---|
-| 1 | Project foundation and architecture | Done for backend and console. Android module not created |
-| 2 | Authentication and role-based access | Done on backend, rules and console. Android pending |
+| 1 | Project foundation and architecture | Done |
+| 2 | Authentication and role-based access | Done (backend, rules, console, Android sign-in and role-aware screens) |
 | 3 | Company and establishment master | Done on backend and console |
 | 4 | Compliance Definitions (versioned, approved) | Done |
 | 5 | Admin configuration and rule builder | Done |
 | 6 | Rule-based compliance recommendations | Done |
 | 7 | Applicability engine | Done |
 | 8 | Obligation generation | Done |
-| 9 | Maker–Checker–Approver workflow | Done on backend and console. Android screens pending |
-| 10 | Evidence management | Done on backend. Android upload pending |
-| 11 | Compliance calendar | Due dates and holiday shifting done. Calendar UI (Android) pending |
-| 12 | Dashboard | Console dashboard done. Android dashboard pending |
-| 13 | Reports | Console tables with CSV export done. Android reports pending |
-| 14 | Notifications | Backend notifications and daily reminders done. Android push and local reminders pending |
-| 15 | Offline synchronization (Room, WorkManager) | Not started |
+| 9 | Maker–Checker–Approver workflow | Done, including Android detail screen with role-aware actions |
+| 10 | Evidence management | Done, including Android upload (offline-queued), replace, withdraw and private viewing |
+| 11 | Compliance calendar | Done (Android month calendar with filters) |
+| 12 | Dashboard | Done (console and Android) |
+| 13 | Reports | Done (console; Android summaries with CSV export) |
+| 14 | Notifications | Done except FCM push: Android shows server notifications and local reminders via WorkManager |
+| 15 | Offline synchronization (Room, WorkManager) | Done (Room cache, ordered operation queue, idempotent retries) |
 | 16 | Audit trail and security hardening | Audit trail and rules done. App Check pending |
-| 17 | Testing and release preparation | Backend and rules tests done. Android tests and release steps pending |
+| 17 | Testing and release preparation | Backend, rules and Android unit tests done. Android instrumented tests and release steps pending |
 
 ## Known gaps and next steps
 
-1. Build the Android app in `android/` (AGP 8.13.x, Kotlin 2.2.x, Gradle 8.14). This needs an environment where the Android SDK can be downloaded from `dl.google.com`.
-2. Automate the console smoke test with Playwright.
-3. Create the real Firebase project and work through `RELEASE_CHECKLIST.md`.
-4. The `complydesk/` Flutter starter from the initial commit is unused and can be removed.
+1. Run the Android app against the Firebase emulators on a device or emulator and walk through each role, including offline actions and evidence upload.
+2. Android instrumented tests (Room DAOs, Compose UI).
+3. FCM push: store device tokens on the backend and send pushes alongside Firestore notifications.
+4. App Check (Play Integrity, reCAPTCHA Enterprise) once both clients send tokens.
+5. Automate the console smoke test with Playwright.
+6. Create the real Firebase project and work through `RELEASE_CHECKLIST.md`.
+7. The `complydesk/` Flutter starter from the initial commit is unused and can be removed.

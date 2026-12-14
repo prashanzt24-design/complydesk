@@ -56,4 +56,9 @@ Adding a Playwright version of this walk-through to CI is a planned follow-up.
 
 ## Android app
 
-Not started yet. Planned: JVM unit tests for ViewModels and repositories, Room DAO tests, and Compose UI tests on an emulator.
+```bash
+cd android
+./gradlew :app:testDebugUnitTest :app:lintDebug
+```
+
+JVM unit tests (20) cover the client mirror of the workflow rules, dashboard figures, filters, sorting, the calendar grid, CSV export and reminder planning. Lint runs clean. Planned: Room DAO and Compose UI tests on an emulator, and a manual walk-through against the Firebase emulators (`complydesk.useEmulators=true`, see `android/README.md`), including offline actions, evidence upload and sync after reconnecting.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A clipboard with a check mark. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M40,30h8a6,6 0,0 1,12 0h8a4,4 0,0 1,4 4v42a4,4 0,0 1,-4 4H40a4,4 0,0 1,-4 -4V34a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#0B3D91"
+        android:pathData="M46,56l6,6l12,-14l3,3l-15,17l-9,-9z" />
+</vector>
