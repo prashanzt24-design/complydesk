@@ -1,6 +1,6 @@
 # Development progress
 
-Last updated: 2026-12-14. Branch: `claude/affectionate-brown-csmyax`.
+Last updated: 2026-12-15. Branch: `claude/affectionate-brown-csmyax`.
 
 ## Summary
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-14. Branch: `claude/affectionate-brown-csmyax`.
 | Seed and super-admin scripts | Done |
 | Admin web console (React) | Done, built and smoke-tested against emulators |
 | Documentation | Done (this set) |
-| Android app (Kotlin, Compose, Room, WorkManager) | Built: all screens, offline queue and sync, reminders. Unit tested and lint clean; not yet run against emulators or a device |
+| Android app (Kotlin, Compose, Room, WorkManager) | Built: all screens, offline queue and sync, reminders. Unit tested, lint clean, data layer tested end to end against the emulators. Screens not yet run on a device |
 | Deployment to a real Firebase project | Not done (see RELEASE_CHECKLIST.md) |
 
 ## Phases
@@ -39,8 +39,8 @@ Last updated: 2026-12-14. Branch: `claude/affectionate-brown-csmyax`.
 
 ## Known gaps and next steps
 
-1. Run the Android app against the Firebase emulators on a device or emulator and walk through each role, including offline actions and evidence upload.
-2. Android instrumented tests (Room DAOs, Compose UI).
+1. Run the Android app on a device or Android emulator against the Firebase emulators (`npm run seed:demo` gives users for every role) and walk through the screens for each role.
+2. Compose UI tests.
 3. FCM push: store device tokens on the backend and send pushes alongside Firestore notifications.
 4. App Check (Play Integrity, reCAPTCHA Enterprise) once both clients send tokens.
 5. Automate the console smoke test with Playwright.

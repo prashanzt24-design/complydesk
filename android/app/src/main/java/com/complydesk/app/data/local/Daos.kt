@@ -219,6 +219,9 @@ interface PendingOperationDao {
     @Query("SELECT * FROM pending_operations ORDER BY createdAtMillis")
     suspend fun all(): List<PendingOperationEntity>
 
+    @Query("SELECT * FROM pending_operations WHERE id = :id")
+    suspend fun byId(id: String): PendingOperationEntity?
+
     @Insert
     suspend fun insert(op: PendingOperationEntity)
 

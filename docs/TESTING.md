@@ -61,4 +61,6 @@ cd android
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
 
-JVM unit tests (20) cover the client mirror of the workflow rules, dashboard figures, filters, sorting, the calendar grid, CSV export and reminder planning. Lint runs clean. Planned: Room DAO and Compose UI tests on an emulator, and a manual walk-through against the Firebase emulators (`complydesk.useEmulators=true`, see `android/README.md`), including offline actions, evidence upload and sync after reconnecting.
+JVM unit tests (20) cover the client mirror of the workflow rules, dashboard figures, filters, sorting, the calendar grid, CSV export and reminder planning. Lint runs clean.
+
+`android/scripts/run-e2e.sh` runs the app's data layer end to end against the Firebase emulators with demo data from `npm run seed:demo`: sign-in, sync into Room, an offline conflict, offline start + evidence upload + submit, request replay, checker verification, approver download and approval, and event recording. See `android/README.md`. Planned: Compose UI tests and a manual walk-through on a device.

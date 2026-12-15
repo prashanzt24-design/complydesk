@@ -39,8 +39,15 @@ Without these the app opens on a "Firebase is not configured" screen.
 
 ### Against the local emulators
 
-1. From the repo root: `firebase emulators:start`, then seed users as described in `docs/TESTING.md`.
-2. Set `complydesk.useEmulators=true` and build. Cleartext traffic is allowed only to
+1. From the repo root: `firebase emulators:start --project demo-complydesk`.
+2. Load demo data: `cd backend/functions && npm run build && npm run seed:demo` (with
+   `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`). It creates
+   "Acme Industries" with users `admin1`, `admin2`, `manager`, `maker`, `checker`, `approver`,
+   `auditor` and `super`, all `@demo.local` with password `Demo@12345`, an approved monthly PF
+   definition with generated, assigned obligations and an event-based accident report definition.
+3. Set `complydesk.useEmulators=true`, `complydesk.firebase.projectId=demo-complydesk`, and an API
+   key in the normal format (39 characters starting `AIza`; any value works with the emulators,
+   but the Firebase SDK rejects malformed keys), then build. Cleartext traffic is allowed only to
    `10.0.2.2`, `localhost` and `127.0.0.1` (`res/xml/network_security_config.xml`).
 
 ## Structure
@@ -104,12 +111,37 @@ assignment), notifications, sync queue, profile.
 
 `./gradlew :app:testDebugUnitTest` runs JVM tests for the workflow mirror (segregation of duties,
 stage skipping, evidence rule, locking, cancel/reopen), dashboard figures, filters, sorting,
-calendar grid, CSV escaping, reminder planning and IST dates. Instrumented Room and Compose UI
-tests on an emulator are a follow-up.
+calendar grid, CSV escaping, reminder planning and IST dates.
+
+### End-to-end against the emulators
+
+`android/scripts/run-e2e.sh` starts the emulators, loads the demo data and runs
+`EmulatorFlowTest`: the app's real data layer (Firebase SDKs, `LiveSync` into Room, the offline
+queue and `SyncProcessor`) under Robolectric. It checks, in one pass:
+
+- the Maker signs in, and the company, lookups and assigned obligations arrive in Room with the
+  right fields;
+- a stale offline action is refused as a conflict, blocks the next action on that compliance, and
+  discarding it lets the rest go through;
+- start, evidence upload (all three steps) and submit, queued offline, are sent in order;
+- a retried request with the same `clientRequestId` is replayed, not repeated;
+- evidence, history and the submission snapshot reach Room;
+- the Checker receives the workflow notification and verifies; the Approver downloads the evidence
+  through Storage rules and approves; the compliance locks;
+- the Compliance Manager records an event and the new compliance appears.
+
+The test is skipped in normal runs (it needs `-Pcomplydesk.e2e=true`). Under Robolectric the JVM's
+`HttpURLConnection` looks up response headers case-sensitively, unlike Android's, so the script
+routes Storage through `scripts/storage_header_shim.py` (port 9198). This shim is only for the JVM
+test; the app on a device talks to the Storage emulator directly. If Maven Central is
+rate-limited, pass `-Probolectric.dependency.repo.url=<mirror>` to the script.
+
+Not covered yet: Compose UI tests and a manual run on a device or Android emulator.
 
 ## Not yet done
 
 - Firebase Cloud Messaging push: the backend does not store device tokens yet, so notifications
   arrive through the Firestore listener and the 4-hourly background worker.
 - App Check (Play Integrity).
-- Instrumented tests and a manual run against the emulators on a device.
+- Compose UI tests, and a manual run on a device or Android emulator (the data layer is tested
+  end to end against the emulators, the screens are not).

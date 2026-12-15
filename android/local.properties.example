@@ -6,6 +6,7 @@ complydesk.firebase.apiKey=your-android-api-key
 complydesk.firebase.appId=1:000000000000:android:0000000000000000
 complydesk.firebase.storageBucket=your-project-id.firebasestorage.app
 complydesk.functions.region=asia-south1
-# true = use the local Firebase emulators (10.0.2.2 from the Android emulator)
+# true = use the local Firebase emulators (10.0.2.2 from the Android emulator).
+# With the emulators use projectId demo-complydesk and any API key of the form AIza + 35 characters.
 complydesk.useEmulators=false
 complydesk.emulatorHost=10.0.2.2

@@ -48,6 +48,8 @@ npm ci
 npm run dev                    # http://127.0.0.1:5173
 ```
 
+For a ready-made demo company on the emulators instead (users for every role, password `Demo@12345`), run `npm run seed:demo` in `backend/functions` after the build. The Android app's setup and its end-to-end test against the emulators are described in `android/README.md`.
+
 To deploy to a real Firebase project, follow [`docs/FIREBASE_SETUP.md`](docs/FIREBASE_SETUP.md).
 
 ## Documentation

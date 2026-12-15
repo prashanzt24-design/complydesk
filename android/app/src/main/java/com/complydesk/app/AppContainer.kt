@@ -1,6 +1,7 @@
 package com.complydesk.app
 
 import android.content.Context
+import com.complydesk.app.core.FirebaseConfig
 import com.complydesk.app.core.FirebaseProvider
 import com.complydesk.app.data.local.AppDatabase
 import com.complydesk.app.data.remote.FunctionsApi
@@ -15,9 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 
 /** Manual dependency injection: one instance of each service for the process. */
-class AppContainer(context: Context) {
+class AppContainer(context: Context, firebaseConfig: FirebaseConfig = FirebaseConfig()) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val firebase = FirebaseProvider(context)
+    val firebase = FirebaseProvider(context, firebaseConfig)
     val db = AppDatabase.create(context)
     val api = FunctionsApi(firebase.functions)
     val notifier = Notifier(context)

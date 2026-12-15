@@ -13,7 +13,8 @@
     "test:integration": "firebase emulators:exec --project demo-complydesk --only firestore,auth,storage \"vitest run test/integration --no-file-parallelism\"",
     "seed": "node lib/scripts/seed.js",
     "grant-super-admin": "node lib/scripts/grantSuperAdmin.js",
-    "test:all": "npm test && npm run test:integration"
+    "test:all": "npm test && npm run test:integration",
+    "seed:demo": "node lib/scripts/seedDemo.js"
   },
   "dependencies": {
     "firebase-admin": "^13.4.0",

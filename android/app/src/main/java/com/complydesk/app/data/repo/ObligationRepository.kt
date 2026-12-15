@@ -210,6 +210,25 @@ class ObligationRepository(
     suspend fun discard(op: PendingOperationEntity) {
         db.pending().delete(op.id)
         op.localFilePath?.let { File(it).parentFile?.deleteRecursively() }
+        repredict(op.companyId, op.obligationId)
+    }
+
+    /**
+     * After an operation is discarded, the statuses predicted for the actions
+     * queued after it are wrong. Recompute them from the cached server status,
+     * in queue order. (Roles were checked when each action was queued; here
+     * only the chain of statuses matters.)
+     */
+    private suspend fun repredict(companyId: String, obligationId: String) {
+        val o = db.obligations().get(companyId, obligationId)?.toDomain() ?: return
+        var status = o.status
+        for (op in db.pending().listFor(companyId, obligationId)) {
+            if (op.type != TYPE_TRANSITION) continue
+            val actor = Actor(op.uid, com.complydesk.app.domain.CompanyRole.entries.toSet())
+            if (op.expectedStatus != status.name) db.pending().update(op.copy(expectedStatus = status.name))
+            val d = WorkflowRules.decide(o, actor, WorkflowAction.valueOf(op.action!!), op.remarks ?: "x", evidenceCount = Int.MAX_VALUE, status = status)
+            if (d is Decision.Allowed) status = d.toStatus
+        }
     }
 
     // ---- online-only manager actions ------------------------------------------------

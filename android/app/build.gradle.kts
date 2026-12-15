@@ -58,6 +58,15 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { test ->
+            // End-to-end test against the local Firebase emulators: -Pcomplydesk.e2e=true
+            test.systemProperty("complydesk.e2e", project.findProperty("complydesk.e2e") ?: "false")
+            test.systemProperty("complydesk.e2e.host", project.findProperty("complydesk.e2e.host") ?: "127.0.0.1")
+            test.systemProperty("complydesk.e2e.storagePort", project.findProperty("complydesk.e2e.storagePort") ?: "9199")
+            // Optional Maven mirror for Robolectric's Android jars (-Probolectric.dependency.repo.url=...).
+            project.findProperty("robolectric.dependency.repo.url")?.let { test.systemProperty("robolectric.dependency.repo.url", it) }
+        }
     }
 }
 
@@ -101,4 +110,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.work.testing)
 }

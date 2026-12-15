@@ -52,18 +52,25 @@ class SyncProcessor(
             val result = runCatching { execute(op) }
             result.exceptionOrNull()?.let { t ->
                 val err = Errors.classify(t)
+                android.util.Log.w(TAG, "Operation ${op.type}/${op.action} failed (retryable=${err.retryable})", t)
+                // Re-read: an upload may have advanced its stage before failing.
+                val current = db.pending().byId(op.id) ?: return@let
                 if (err.retryable) {
-                    db.pending().update(op.copy(attempts = op.attempts + 1, lastError = err.message))
+                    db.pending().update(current.copy(attempts = current.attempts + 1, lastError = err.message))
                     needRetry = true
                     blocked += key
                 } else {
-                    db.pending().update(op.copy(state = STATE_FAILED, attempts = op.attempts + 1, lastError = err.message))
+                    db.pending().update(current.copy(state = STATE_FAILED, attempts = current.attempts + 1, lastError = err.message))
                     notifier.syncFailed(op, err.message)
                     blocked += key
                 }
             }
         }
         return if (needRetry) Outcome.RETRY else Outcome.DONE
+    }
+
+    private companion object {
+        const val TAG = "ComplyDeskSync"
     }
 
     private suspend fun execute(op: PendingOperationEntity) {
