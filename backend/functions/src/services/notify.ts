@@ -1,9 +1,12 @@
 /**
  * In-app notifications, stored at users/{uid}/notifications. Clients may only
- * mark their own notifications as read (enforced by Firestore rules).
+ * mark their own notifications as read (enforced by Firestore rules). After a
+ * batch commits, the same notifications are pushed to the users' devices.
  */
 import { FieldValue, WriteBatch } from "firebase-admin/firestore";
+import { PushNotification } from "../domain/push";
 import { chunk, db } from "./common";
+import { pushNotifications } from "./push";
 
 export interface NotificationInput {
   type: "REMINDER" | "ESCALATION" | "OVERDUE" | "WORKFLOW" | "ASSIGNMENT" | "DEFINITION" | "SYSTEM";
@@ -16,7 +19,8 @@ export interface NotificationInput {
   dedupeKey?: string;
 }
 
-export function queueNotification(batch: WriteBatch, uid: string, n: NotificationInput): void {
+/** Adds a notification to the batch and returns it, for commitAndPush. */
+export function queueNotification(batch: WriteBatch, uid: string, n: NotificationInput): PushNotification {
   const col = db.collection(`users/${uid}/notifications`);
   const ref = n.dedupeKey ? col.doc(n.dedupeKey.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 400)) : col.doc();
   batch.set(
@@ -34,14 +38,21 @@ export function queueNotification(batch: WriteBatch, uid: string, n: Notificatio
     // A deduplicated notification is never re-sent once it exists.
     { merge: false },
   );
+  return { uid, id: ref.id, type: n.type, title: n.title, body: n.body, companyId: n.companyId, obligationId: n.obligationId ?? null };
+}
+
+/** Commits the batch, then pushes the notifications it contained. */
+export async function commitAndPush(batch: WriteBatch, queued: PushNotification[]): Promise<void> {
+  await batch.commit();
+  await pushNotifications(queued);
 }
 
 /** Sends notifications in batches of up to 400 writes. */
 export async function sendNotifications(items: Array<{ uid: string; n: NotificationInput }>): Promise<void> {
   for (let i = 0; i < items.length; i += 400) {
     const batch = db.batch();
-    for (const { uid, n } of items.slice(i, i + 400)) queueNotification(batch, uid, n);
-    await batch.commit();
+    const queued = items.slice(i, i + 400).map(({ uid, n }) => queueNotification(batch, uid, n));
+    await commitAndPush(batch, queued);
   }
 }
 

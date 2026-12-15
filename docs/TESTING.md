@@ -8,7 +8,7 @@ npm ci
 npm test
 ```
 
-Runs `vitest` over `test/domain` (41 tests). These cover the pure domain code with no Firebase dependency:
+Runs `vitest` over `test/domain` (43 tests). These cover the pure domain code with no Firebase dependency:
 
 | File | Covers |
 |---|---|
@@ -17,6 +17,7 @@ Runs `vitest` over `test/domain` (41 tests). These cover the pure domain code wi
 | `workflow.test.ts` | Obligation state machine: allowed transitions per role, required fields |
 | `recommendations.test.ts` | Template matching and recommendation scoring |
 | `definitions.test.ts` | Definition validation, versioning decisions, status changes, search tokens |
+| `push.test.ts` | Push message building: one data-only message per registered device, field limits |
 
 ## Backend integration tests (emulators)
 
@@ -28,10 +29,11 @@ npm run build
 npm run test:integration
 ```
 
-This starts the Firestore, Auth and Storage emulators under the demo project `demo-complydesk` and runs `test/integration` (19 tests):
+This starts the Firestore, Auth and Storage emulators under the demo project `demo-complydesk` and runs `test/integration` (26 tests):
 
 - `flow.test.ts` drives the callables end to end: company and establishment setup, definition proposal and approval by a second admin, obligation generation (idempotent), assignment, the workflow through submission and approval, `clientRequestId` replay, the three-step evidence upload, and daily maintenance (overdue marking, reminders).
-- `rules.test.ts` checks `firestore.rules` and `storage.rules`: clients can read only their own company's data, cannot write anything except a notification's `read` flag, and cannot read other tenants.
+- `rules.test.ts` checks `firestore.rules` and `storage.rules`: clients can read only their own company's data, cannot write anything except a notification's `read` flag, and cannot read other tenants. Device tokens (`users/{uid}/devices`) are closed to every client, the owner included.
+- `push.test.ts` covers push: device registration and validation, keeping only the 10 newest devices per user, a token moving to the last user who registered it, delivery to every device of the recipient with dead tokens deleted, a failing sender never failing the workflow change, no sends from the emulator unless a test sender is installed, and deactivation removing a user's devices. A fake sender replaces Cloud Messaging; nothing is sent to Google.
 
 The tests must run with `--no-file-parallelism` (already in the script) because the rules test clears and rewrites shared config documents.
 
@@ -73,13 +75,14 @@ cd android
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
 
-JVM tests (36) with Robolectric, no device needed. Lint runs clean.
+JVM tests (41, one of them the opt-in emulator flow described below and skipped by default) with Robolectric, no device needed. Lint runs clean.
 
 | File | Covers |
 |---|---|
 | `domain/WorkflowRulesTest.kt` | Client mirror of the workflow rules (which actions each role is offered) |
 | `domain/AnalyticsTest.kt` | Dashboard figures, filters, sorting, calendar grid, CSV export, reminder planning |
 | `domain/LookupsTest.kt` | Admin-configured labels, with built-in fallbacks before lookups sync |
+| `push/PushPayloadTest.kt` | Reading the backend's push payload; pushes for another user or with no one signed in are dropped |
 | `ui/ScreensUiTest.kt` | Compose UI tests of the real obligation detail and dashboard screens on seeded Room data: role-aware actions (Maker, Checker, Approver, segregation of duties), the lock on approved work, "Waiting to sync" and "Not sent" with Retry and Discard, dashboard tiles, the empty state |
 | `ui/DetailViewModelTest.kt` | What a workflow dialog's Confirm button does: refusals show a message and queue nothing; allowed actions queue one operation carrying the status the user saw |
 

@@ -8,6 +8,7 @@ All business dates are ISO strings `YYYY-MM-DD` in Indian Standard Time; audit a
 | --- | --- |
 | `users/{uid}` | `email`, `displayName`, `superAdmin`, `active`, `memberships.{companyId}: { companyName, roles[], active }` (denormalised for the apps), `createdAt`, `updatedAt` |
 | `users/{uid}/notifications/{id}` | `type` (REMINDER, ESCALATION, OVERDUE, WORKFLOW, ASSIGNMENT, DEFINITION, SYSTEM), `title`, `body`, `companyId`, `obligationId`, `definitionId`, `read`, `readAt`, `createdAt` |
+| `users/{uid}/devices/{deviceId}` | Push registrations (server only; no client access). Id = first 40 hex characters of SHA-256 of the token. `token`, `platform` (ANDROID, WEB), `appVersion`, `updatedAt` (last registration). At most 10 per user |
 | `config/lookups` | Lists of `{ code, label, active, … }`: `complianceTypes`, `scopes`, `frequencies` (+`periodMonths`: 1–120, 0 one-time, −1 event; `anchorMonth` 1–12), `criticalities` (+`rank`, `color`), `industries`, `establishmentTypes`, `companyTypes`, `states`, `registrationTypes`, `businessActivities`, `departments`, `evidenceTypes` (+`extensions[]`, `mimeTypes[]`), `obligationStatuses` (+`color`), `definitionStatuses` (+`color`) |
 | `config/system` | `defaultDueWindowDays`, `generationHorizonMonths`, `maxEvidenceSizeMb`, `holidays[]`, `allowDefinitionSelfApproval` |
 | `config/notifications` | `enabled`, `notifyOnWorkflowEvents`, `defaultReminderRule: { offsetsDays[], escalationDays[] }`, `overdueNotifyRoles[]` |
@@ -39,4 +40,4 @@ All business dates are ISO strings `YYYY-MM-DD` in Indian Standard Time; audit a
 
 ## Indexes
 
-Composite indexes are in `backend/firestore.indexes.json` (obligations by establishment / status / assignee / criticality with due date; definitions by status and search tokens; audit logs by company, record type, record id and actor with time; notifications by read flag and time).
+Composite indexes are in `backend/firestore.indexes.json` (obligations by establishment / status / assignee / criticality with due date; definitions by status and search tokens; audit logs by company, record type, record id and actor with time; notifications by read flag and time). A single-field override on the `devices` collection group's `token` lets a re-registered token be found under any user.

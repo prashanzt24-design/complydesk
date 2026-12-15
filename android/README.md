@@ -31,6 +31,7 @@ The app does not use `google-services.json`. It reads these keys from `local.pro
 | `complydesk.firebase.apiKey` | Android app's API key (Project settings, Your apps) |
 | `complydesk.firebase.appId` | Android app id, `1:…:android:…` |
 | `complydesk.firebase.storageBucket` | Storage bucket name |
+| `complydesk.firebase.senderId` | Project number (Project settings, Cloud Messaging, Sender ID). Empty = no push notifications |
 | `complydesk.functions.region` | `asia-south1` (default) |
 | `complydesk.useEmulators` | `true` to use the local emulators |
 | `complydesk.emulatorHost` | `10.0.2.2` from the Android emulator, or your machine's LAN IP from a phone |
@@ -136,12 +137,14 @@ routes Storage through `scripts/storage_header_shim.py` (port 9198). This shim i
 test; the app on a device talks to the Storage emulator directly. If Maven Central is
 rate-limited, pass `-Probolectric.dependency.repo.url=<mirror>` to the script.
 
-Not covered yet: Compose UI tests and a manual run on a device or Android emulator.
+Compose UI tests run on the JVM (see `docs/TESTING.md`). Not covered yet: a manual run on a device or Android emulator.
 
 ## Not yet done
 
-- Firebase Cloud Messaging push: the backend does not store device tokens yet, so notifications
-  arrive through the Firestore listener and the 4-hourly background worker.
+- Push notifications on a real device: implemented (`push/`), but there is no Cloud Messaging
+  emulator, so delivery has only been tested on the backend with a fake sender. Without a sender ID,
+  or with the emulators, notifications arrive through the Firestore listener and the 4-hourly
+  background worker.
 - App Check (Play Integrity).
-- Compose UI tests, and a manual run on a device or Android emulator (the data layer is tested
-  end to end against the emulators, the screens are not).
+- A manual run on a device or Android emulator, and instrumented tests (the data layer is tested
+  end to end against the emulators; the screens are tested with Robolectric).

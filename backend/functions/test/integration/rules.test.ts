@@ -91,6 +91,10 @@ describe("firestore rules", () => {
     await assertSucceeds(updateDoc(doc(as("maker"), "users/maker/notifications/n1"), { read: true, readAt: serverTimestamp() }));
     await assertFails(updateDoc(doc(as("maker"), "users/maker/notifications/n1"), { title: "changed" }));
     await assertFails(updateDoc(doc(as("admin"), "users/maker/notifications/n1"), { read: true, readAt: serverTimestamp() }));
+    // Push tokens are backend-only, even for their owner.
+    await assertFails(setDoc(doc(as("maker"), "users/maker/devices/d1"), { token: "t", platform: "ANDROID" }));
+    await assertFails(getDoc(doc(as("maker"), "users/maker/devices/d1")));
+    await assertFails(getDocs(collection(as("super"), "users/maker/devices")));
   });
 
   it("limits audit log reads", async () => {

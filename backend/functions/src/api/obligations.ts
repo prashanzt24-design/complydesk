@@ -22,7 +22,7 @@ import {
   loadActiveDefinitions,
   obligationDoc,
 } from "../services/generation";
-import { queueNotification } from "../services/notify";
+import { commitAndPush, queueNotification } from "../services/notify";
 
 const opts = { region: REGION, timeoutSeconds: 300 };
 
@@ -179,16 +179,17 @@ export const assignObligation = onCall(opts, async (request) => {
   const assigned = results.filter((r) => r.ok).length;
   if (assigned > 0) {
     const batch = db.batch();
+    const queued = [];
     for (const uid of [makerId, checkerId, approverId].filter((x): x is string => !!x)) {
-      queueNotification(batch, uid, {
+      queued.push(queueNotification(batch, uid, {
         type: "ASSIGNMENT",
         title: "Compliance assigned to you",
         body: assigned === 1 ? "1 compliance was assigned to you." : `${assigned} compliances were assigned to you.`,
         companyId,
         obligationId: assigned === 1 ? results.find((r) => r.ok)!.obligationId : null,
-      });
+      }));
     }
-    await batch.commit();
+    await commitAndPush(batch, queued);
   }
   return { assigned, failed: results.length - assigned, results };
 });

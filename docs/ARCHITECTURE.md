@@ -64,6 +64,7 @@ Kotlin, Jetpack Compose, Material 3, Navigation Compose, MVVM, Coroutines and Fl
 - **Writes are queued.** Workflow actions and evidence uploads/withdrawals go into `pending_operations` and `SyncWorker` sends them in order through the callables, using the operation id as `clientRequestId` and the predicted status as `expectedStatus`. Refusals are shown with the server's reason and can be retried or discarded.
 - **Business rules are mirrored, not trusted.** `domain/WorkflowRules.kt` mirrors `decideTransition` only to choose which actions to offer and to explain refusals; the server decides.
 - **Reminders.** A 4-hourly `BackgroundWorker` refreshes data, shows new server notifications and posts local due-date reminders once each.
+- **Push.** When a sender ID is configured, the app registers its FCM token after sign-in (`RegisterDeviceWorker`) and deletes it on sign-out. The backend sends a data-only push after each notification batch commits; `PushService` shows it at once and stores it in Room. It never replaces Firestore: a lost push only delays the notification until the listener or the background check sees it.
 
 ## Decisions
 

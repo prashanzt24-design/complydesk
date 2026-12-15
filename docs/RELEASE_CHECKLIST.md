@@ -40,8 +40,9 @@
 
 ## Android app
 
-- [ ] Put the production Firebase values in `local.properties` or CI properties (not committed); `complydesk.useEmulators=false`.
+- [ ] Put the production Firebase values in `local.properties` or CI properties (not committed); `complydesk.useEmulators=false`, and `complydesk.firebase.senderId` set to the project number for push.
 - [ ] Release signing key in a secure store, Play App Signing enabled.
 - [ ] R8 minification on, with rules checked.
 - [ ] Unit and UI tests pass. Test offline mode and sync on a real device.
+- [ ] Push: sign in on a device, have another user submit an item to them, and check that the notification arrives with the app closed; sign out and check that pushes stop.
 - [ ] Play Console: privacy policy, data safety form, internal testing track first.

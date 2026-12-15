@@ -17,6 +17,7 @@ data class FirebaseConfig(
     val apiKey: String = BuildConfig.FIREBASE_API_KEY,
     val appId: String = BuildConfig.FIREBASE_APP_ID,
     val storageBucket: String = BuildConfig.FIREBASE_STORAGE_BUCKET,
+    val senderId: String = BuildConfig.FIREBASE_SENDER_ID,
     val functionsRegion: String = BuildConfig.FUNCTIONS_REGION,
     val useEmulators: Boolean = BuildConfig.USE_EMULATORS,
     val emulatorHost: String = BuildConfig.EMULATOR_HOST,
@@ -30,6 +31,12 @@ data class FirebaseConfig(
 class FirebaseProvider(context: Context, config: FirebaseConfig = FirebaseConfig()) {
     val configured: Boolean = config.projectId.isNotBlank() && config.apiKey.isNotBlank() && config.appId.isNotBlank()
 
+    /**
+     * Cloud Messaging needs a real project and its sender ID; there is no FCM emulator,
+     * so push is off with the emulators and the app relies on its listeners instead.
+     */
+    val pushEnabled: Boolean = configured && config.senderId.isNotBlank() && !config.useEmulators
+
     val app: FirebaseApp = FirebaseApp.getApps(context).firstOrNull() ?: FirebaseApp.initializeApp(
         context,
         FirebaseOptions.Builder()
@@ -37,6 +44,7 @@ class FirebaseProvider(context: Context, config: FirebaseConfig = FirebaseConfig
             .setApiKey(config.apiKey.ifBlank { "unconfigured" })
             .setApplicationId(config.appId.ifBlank { "1:0:android:0" })
             .setStorageBucket(config.storageBucket.ifBlank { null })
+            .setGcmSenderId(config.senderId.ifBlank { null })
             .build(),
     )
 

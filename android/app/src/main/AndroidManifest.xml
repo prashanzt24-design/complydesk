@@ -28,6 +28,19 @@
             </intent-filter>
         </activity>
 
+        <!-- Data-only pushes from the backend; see push/PushService.kt. -->
+        <service
+            android:name=".push.PushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- The token is requested only after sign-in, and only when a sender ID is configured. -->
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

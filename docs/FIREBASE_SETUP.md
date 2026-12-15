@@ -84,6 +84,8 @@ The web API key identifies the project; it is not a secret. Access is controlled
 
 Register an Android app in the Firebase console with package name `com.complydesk.app`. The app does not use `google-services.json`: copy `android/local.properties.example` to `android/local.properties` and fill in the project id, the Android app's API key and app id, and the storage bucket. See `android/README.md`.
 
+Push notifications: set `complydesk.firebase.senderId` to the project number (Project settings → Cloud Messaging → Sender ID). Cloud Messaging is free and needs no server key: the functions send with their own service identity. Leave the value empty to build without push; notifications then appear when the app is open and from its 4-hourly background check. Push is always off with the emulators, as there is no Cloud Messaging emulator.
+
 ## 7. First-time configuration in the console
 
 1. Review **Frequency, criticality and lists** (for example add your industries or holidays).

@@ -2,6 +2,7 @@ package com.complydesk.app.data.repo
 
 import com.complydesk.app.core.FirebaseProvider
 import com.complydesk.app.data.local.AppDatabase
+import com.complydesk.app.data.local.NotificationEntity
 import com.complydesk.app.domain.AppNotification
 import com.complydesk.app.sync.Notifier
 import com.google.firebase.firestore.FieldValue
@@ -38,5 +39,19 @@ class NotificationRepository(
             fresh += n.id
         }
         if (fresh.isNotEmpty()) dao.markPosted(uid, fresh)
+    }
+
+    /**
+     * A notification that arrived by push: stored and shown at once unless this
+     * device already showed it (the live listener may have been quicker) or it was read.
+     */
+    suspend fun receivePush(n: NotificationEntity) {
+        val dao = db.notifications()
+        val existing = dao.snapshot(n.uid).firstOrNull { it.id == n.id }
+        if (existing != null && (existing.posted || existing.read)) return
+        // Prefer the synced server copy when there is one; the push copy has no server timestamp.
+        val entry = existing ?: n
+        dao.insert(listOf(entry.copy(posted = true)))
+        notifier.serverNotification(entry)
     }
 }

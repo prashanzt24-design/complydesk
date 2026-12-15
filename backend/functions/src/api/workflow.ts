@@ -18,7 +18,7 @@ import { writeAudit } from "../services/audit";
 import { db, fail, Input, REGION } from "../services/common";
 import { loadNotificationSettings } from "../services/config";
 import { historyEntry } from "../services/generation";
-import { NotificationInput, queueNotification } from "../services/notify";
+import { commitAndPush, NotificationInput, queueNotification } from "../services/notify";
 
 const opts = { region: REGION };
 
@@ -196,8 +196,8 @@ export const transitionObligation = onCall(opts, async (request) => {
     const settings = await loadNotificationSettings();
     if (settings.enabled && settings.notifyOnWorkflowEvents) {
       const batch = db.batch();
-      outcome.notify.forEach(({ uid, n }) => queueNotification(batch, uid, n));
-      await batch.commit();
+      const queued = outcome.notify.map(({ uid, n }) => queueNotification(batch, uid, n));
+      await commitAndPush(batch, queued);
     }
   }
   return { status: outcome.status, replayed: outcome.replay };

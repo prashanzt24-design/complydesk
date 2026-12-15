@@ -10,6 +10,7 @@ import com.complydesk.app.data.remote.FunctionsApi
 import com.complydesk.app.domain.CompanyRole
 import com.complydesk.app.domain.Membership
 import com.complydesk.app.domain.UserProfile
+import com.complydesk.app.push.PushRegistration
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -149,6 +150,8 @@ class SessionRepository(
 
     fun signOut() {
         firebase.auth.signOut()
+        // This device should stop receiving the signed-out user's notifications.
+        if (firebase.pushEnabled) scope.launch { PushRegistration.unregister(context) }
     }
 
     suspend fun clearDeviceData() {

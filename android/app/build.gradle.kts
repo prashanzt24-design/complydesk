@@ -36,6 +36,8 @@ android {
         buildConfigField("String", "FIREBASE_API_KEY", quoted(setting("complydesk.firebase.apiKey")))
         buildConfigField("String", "FIREBASE_APP_ID", quoted(setting("complydesk.firebase.appId")))
         buildConfigField("String", "FIREBASE_STORAGE_BUCKET", quoted(setting("complydesk.firebase.storageBucket")))
+        // Project number (Cloud Messaging sender ID); push notifications stay off while it is blank.
+        buildConfigField("String", "FIREBASE_SENDER_ID", quoted(setting("complydesk.firebase.senderId")))
         buildConfigField("String", "FUNCTIONS_REGION", quoted(setting("complydesk.functions.region", "asia-south1")))
         buildConfigField("boolean", "USE_EMULATORS", setting("complydesk.useEmulators", "false"))
         buildConfigField("String", "EMULATOR_HOST", quoted(setting("complydesk.emulatorHost", "10.0.2.2")))
@@ -106,6 +108,7 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(libs.firebase.functions)
     implementation(libs.firebase.storage)
+    implementation(libs.firebase.messaging)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)

@@ -9,6 +9,7 @@ import { requireCaller, requireCompanyCaller, requireSuperAdmin } from "../servi
 import { writeAudit } from "../services/audit";
 import { auth, db, fail, Input, REGION } from "../services/common";
 import { loadLookups, Lookups } from "../services/config";
+import { removeAllDevices } from "./devices";
 
 const opts = { region: REGION };
 
@@ -249,7 +250,11 @@ export const setUserActive = onCall(opts, async (request) => {
   const reason = input.string("reason", { max: 1000 });
   if (uid === caller.uid) throw fail.denied("You cannot deactivate your own account");
   await auth.updateUser(uid, { disabled: !active });
-  if (!active) await auth.revokeRefreshTokens(uid);
+  if (!active) {
+    await auth.revokeRefreshTokens(uid);
+    // Stop pushes to the deactivated user's devices straight away.
+    await removeAllDevices(uid);
+  }
   const batch = db.batch();
   batch.set(db.doc(`users/${uid}`), { active, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   writeAudit(batch, caller, { action: active ? "USER_ACTIVATED" : "USER_DEACTIVATED", recordType: "user", recordId: uid, companyId: null, next: { active }, reason });

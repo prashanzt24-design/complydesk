@@ -114,4 +114,9 @@ class FunctionsApi(private val functions: FirebaseFunctions) {
     suspend fun updateMyProfile(displayName: String) {
         call("updateMyProfile", mapOf("displayName" to displayName))
     }
+
+    /** Registers this device's Cloud Messaging token for the signed-in user. */
+    suspend fun registerDevice(token: String, appVersion: String) {
+        call("registerDevice", mapOf("token" to token, "platform" to "ANDROID", "appVersion" to appVersion))
+    }
 }

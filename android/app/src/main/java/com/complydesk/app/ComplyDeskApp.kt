@@ -3,6 +3,7 @@ package com.complydesk.app
 import android.app.Application
 import androidx.work.Configuration
 import com.complydesk.app.data.repo.SessionState
+import com.complydesk.app.push.PushRegistration
 import com.complydesk.app.sync.SyncScheduler
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -42,6 +43,14 @@ class ComplyDeskApp : Application(), Configuration.Provider {
                     }
                     else -> container.liveSync.stop()
                 }
+            }
+        }
+        // Push: register this device's token for each user who signs in on it.
+        if (container.firebase.pushEnabled) {
+            scope.launch {
+                container.sessionRepository.state.map { (it as? SessionState.Ready)?.session?.uid }
+                    .distinctUntilChanged()
+                    .collect { uid -> if (uid != null) PushRegistration.schedule(this@ComplyDeskApp) }
             }
         }
         // New server notifications become system notifications while the app is running.

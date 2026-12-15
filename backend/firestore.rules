@@ -80,6 +80,11 @@ service cloud.firestore {
           && request.resource.data.readAt == request.time;
         allow create, delete: if false;
       }
+
+      // Push tokens are written and read only by the backend.
+      match /devices/{deviceId} {
+        allow read, write: if false;
+      }
     }
 
     // ------------------------------------------------ platform configuration

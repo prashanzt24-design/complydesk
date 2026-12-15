@@ -2,7 +2,7 @@
 
 ## Authentication
 
-Firebase Authentication with email and password. New users are created by an administrator and receive a password set-up link; there is no self-registration into a company. Deactivating a user (`setUserActive`) disables the Auth account and revokes refresh tokens; existing ID tokens expire within an hour, and every callable and Firestore rule additionally checks `users/{uid}.active`.
+Firebase Authentication with email and password. New users are created by an administrator and receive a password set-up link; there is no self-registration into a company. Deactivating a user (`setUserActive`) disables the Auth account, revokes refresh tokens and deletes the user's push device registrations; existing ID tokens expire within an hour, and every callable and Firestore rule additionally checks `users/{uid}.active`.
 
 ## Authorisation
 
@@ -17,6 +17,10 @@ Firebase Authentication with email and password. New users are created by an adm
 Implemented in `domain/workflow.ts` and enforced only on the server: required stages cannot be skipped; a Maker cannot check or approve their own submission; the Checker cannot approve the same submission; only assigned people act when assigned; approval and completion lock the submission; reopening needs a Company Admin (or Super Admin) and a reason; cancellations need a reason; stale screens are rejected through `expectedStatus`; replays are detected through `clientRequestId`. Super Admins are never treated as Maker, Checker or Approver.
 
 Definition changes need approval by a different Company Admin unless both the platform and the company allow self-approval. Only a Super Admin can grant or remove the Company Admin role or Super Admin access, and nobody can change their own membership.
+
+## Push notifications
+
+Pushes are data-only and carry no more than the in-app notification already shows (title, body, company and obligation ids); Firestore remains the record. Device tokens are stored under `users/{uid}/devices`, which no client can read or write; only the `registerDevice` callable writes them, for the signed-in user. A token registered by a second user is moved to that user, so one device never receives two people's notifications. On sign-out the app deletes its token; if that fails (for example offline), the app still drops any push whose `uid` is not the signed-in user. Tokens FCM reports as dead are deleted on the next send, and each user keeps at most 10 devices.
 
 ## Input validation and file handling
 

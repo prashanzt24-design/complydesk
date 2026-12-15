@@ -11,3 +11,4 @@ export { evaluateApplicability, generateObligations, createEventObligation, assi
 export { transitionObligation } from "./api/workflow";
 export { beginEvidenceUpload, completeEvidenceUpload, withdrawEvidence } from "./api/evidence";
 export { dailyMaintenance, runMaintenance } from "./api/maintenance";
+export { registerDevice } from "./api/devices";
