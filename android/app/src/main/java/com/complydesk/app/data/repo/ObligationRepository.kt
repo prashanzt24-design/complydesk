@@ -44,7 +44,9 @@ class Lookups(val items: List<LookupItem>) {
     fun list(name: String): List<LookupItem> = byList[name].orEmpty().filter { it.active }
     fun label(list: String, code: String?): String =
         if (code.isNullOrBlank()) "" else byList[list]?.firstOrNull { it.code == code }?.label ?: code
-    fun statusLabel(s: ObligationStatus): String = label("obligationStatuses", s.name).ifBlank { s.defaultLabel }
+    /** Admin-configured label, or the built-in one when the list has not synced yet or has no label for it. */
+    fun statusLabel(s: ObligationStatus): String =
+        byList["obligationStatuses"]?.firstOrNull { it.code == s.name }?.label?.takeIf { it.isNotBlank() } ?: s.defaultLabel
     fun statusColor(s: ObligationStatus): String? = byList["obligationStatuses"]?.firstOrNull { it.code == s.name }?.color
     fun criticalityColor(code: String): String? = byList["criticalities"]?.firstOrNull { it.code == code }?.color
     fun system(key: String): String? = byList["_system"]?.firstOrNull { it.code == key }?.label

@@ -12,7 +12,7 @@ Last updated: 2026-12-15. Branch: `claude/affectionate-brown-csmyax`.
 | Seed and super-admin scripts | Done |
 | Admin web console (React) | Done, built and smoke-tested against emulators |
 | Documentation | Done (this set) |
-| Android app (Kotlin, Compose, Room, WorkManager) | Built: all screens, offline queue and sync, reminders. Unit tested, lint clean, data layer tested end to end against the emulators. Screens not yet run on a device |
+| Android app (Kotlin, Compose, Room, WorkManager) | Built: all screens, offline queue and sync, reminders. Unit and Compose UI tested (36 JVM tests), lint clean, data layer tested end to end against the emulators. Screens not yet run on a device |
 | Deployment to a real Firebase project | Not done (see RELEASE_CHECKLIST.md) |
 
 ## Phases
@@ -35,12 +35,12 @@ Last updated: 2026-12-15. Branch: `claude/affectionate-brown-csmyax`.
 | 14 | Notifications | Done except FCM push: Android shows server notifications and local reminders via WorkManager |
 | 15 | Offline synchronization (Room, WorkManager) | Done (Room cache, ordered operation queue, idempotent retries) |
 | 16 | Audit trail and security hardening | Audit trail and rules done. App Check pending |
-| 17 | Testing and release preparation | Backend, rules and Android unit tests done. Android instrumented tests and release steps pending |
+| 17 | Testing and release preparation | Backend, rules, Android unit and Compose UI tests done. Android instrumented tests and release steps pending |
 
 ## Known gaps and next steps
 
 1. Run the Android app on a device or Android emulator against the Firebase emulators (`npm run seed:demo` gives users for every role) and walk through the screens for each role.
-2. Compose UI tests.
+2. Instrumented tests on a device or emulator, including the workflow confirmation dialogs (Robolectric cannot render a text field inside a dialog).
 3. FCM push: store device tokens on the backend and send pushes alongside Firestore notifications.
 4. App Check (Play Integrity, reCAPTCHA Enterprise) once both clients send tokens.
 5. Automate the console smoke test with Playwright.

@@ -61,6 +61,20 @@ cd android
 ./gradlew :app:testDebugUnitTest :app:lintDebug
 ```
 
-JVM unit tests (20) cover the client mirror of the workflow rules, dashboard figures, filters, sorting, the calendar grid, CSV export and reminder planning. Lint runs clean.
+JVM tests (36) with Robolectric, no device needed. Lint runs clean.
 
-`android/scripts/run-e2e.sh` runs the app's data layer end to end against the Firebase emulators with demo data from `npm run seed:demo`: sign-in, sync into Room, an offline conflict, offline start + evidence upload + submit, request replay, checker verification, approver download and approval, and event recording. See `android/README.md`. Planned: Compose UI tests and a manual walk-through on a device.
+| File | Covers |
+|---|---|
+| `domain/WorkflowRulesTest.kt` | Client mirror of the workflow rules (which actions each role is offered) |
+| `domain/AnalyticsTest.kt` | Dashboard figures, filters, sorting, calendar grid, CSV export, reminder planning |
+| `domain/LookupsTest.kt` | Admin-configured labels, with built-in fallbacks before lookups sync |
+| `ui/ScreensUiTest.kt` | Compose UI tests of the real obligation detail and dashboard screens on seeded Room data: role-aware actions (Maker, Checker, Approver, segregation of duties), the lock on approved work, "Waiting to sync" and "Not sent" with Retry and Discard, dashboard tiles, the empty state |
+| `ui/DetailViewModelTest.kt` | What a workflow dialog's Confirm button does: refusals show a message and queue nothing; allowed actions queue one operation carrying the status the user saw |
+
+The UI tests use the real `AppContainer`, with Firebase pointed at `127.0.0.2`, where nothing listens, so the screens behave as they do offline and no test reaches a server. The test screen is 4000dp tall so lazy lists compose every row, which keeps "button is absent" assertions honest.
+
+Limitation: Robolectric never settles once a text field sits inside a dialog window, so the confirmation dialogs themselves are not rendered in tests. `DetailViewModelTest` covers the call behind their Confirm buttons instead. Rendering the dialogs needs instrumented tests on a device or emulator.
+
+If Maven Central answers `429 Too Many Requests` (seen from some cloud networks for Robolectric's large runtime jars), point Gradle and Robolectric at Google's mirror of Maven Central from a local init script in `~/.gradle/init.d/` rather than changing the project: replace the `MavenRepo` repository with `https://storage.googleapis.com/maven-central/maven2/`, and set the test system property `robolectric.dependency.repo.url` to the same URL.
+
+`android/scripts/run-e2e.sh` runs the app's data layer end to end against the Firebase emulators with demo data from `npm run seed:demo`: sign-in, sync into Room, an offline conflict, offline start + evidence upload + submit, request replay, checker verification, approver download and approval, and event recording. See `android/README.md`. Planned: instrumented tests and a manual walk-through on a device.
