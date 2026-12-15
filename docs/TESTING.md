@@ -46,13 +46,25 @@ npm run typecheck
 npm run build
 ```
 
-There are no automated console tests yet. The console was smoke-tested manually in a browser against the emulators:
+### End-to-end smoke test (Playwright, emulators)
 
-1. `firebase emulators:start` from the repo root, then `npm run seed` and `npm run grant-super-admin -- <email>` in `backend/functions` (with `FIRESTORE_EMULATOR_HOST` and `FIREBASE_AUTH_EMULATOR_HOST` set).
-2. `cp .env.example .env.local`, set `VITE_USE_EMULATORS=true`, then `npm run dev`.
-3. Walk through: sign in, create a company, establishment and users; create a definition through the form and approve it as a second admin; generate and assign obligations; dashboard; template → recommendation → accept; lookups; audit log; check that a non-admin is refused.
+```bash
+cd admin_console
+npx playwright install chromium   # once, if Playwright has no browser yet
+npm run e2e:emulators
+```
 
-Adding a Playwright version of this walk-through to CI is a planned follow-up.
+This builds the backend, starts the Auth, Firestore, Functions and Storage emulators, seeds demo data (`npm run seed:demo`), serves the console with `.env.e2e` (demo project, emulators on) and runs `e2e/smoke.e2e.ts` in Chromium (7 steps, about 15 seconds):
+
+1. A Maker is refused access to the console.
+2. A Company Admin sees the dashboard but is refused Super Admin pages.
+3. A Company Admin proposes a compliance definition through the form; it waits for approval.
+4. The proposer cannot approve their own definition, and the server's reason is shown.
+5. A second Company Admin approves it.
+6. Generating obligations creates new ones, and running it again creates none.
+7. The audit log, filtered to this definition, shows its creation and approval.
+
+The steps share one seeded database and run in order. With emulators already running and seeded, `npm run e2e` runs the tests alone.
 
 ## Android app
 

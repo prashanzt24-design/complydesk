@@ -10,7 +10,7 @@ Last updated: 2026-12-15. Branch: `claude/affectionate-brown-csmyax`.
 | Cloud Functions (30 callables and scheduled jobs) | Done, emulator tested |
 | Firestore and Storage security rules, indexes | Done, emulator tested |
 | Seed and super-admin scripts | Done |
-| Admin web console (React) | Done, built and smoke-tested against emulators |
+| Admin web console (React) | Done, built, with an automated Playwright smoke test against the emulators |
 | Documentation | Done (this set) |
 | Android app (Kotlin, Compose, Room, WorkManager) | Built: all screens, offline queue and sync, reminders. Unit and Compose UI tested (36 JVM tests), lint clean, data layer tested end to end against the emulators. Screens not yet run on a device |
 | Deployment to a real Firebase project | Not done (see RELEASE_CHECKLIST.md) |
@@ -43,6 +43,5 @@ Last updated: 2026-12-15. Branch: `claude/affectionate-brown-csmyax`.
 2. Instrumented tests on a device or emulator, including the workflow confirmation dialogs (Robolectric cannot render a text field inside a dialog).
 3. FCM push: store device tokens on the backend and send pushes alongside Firestore notifications.
 4. App Check (Play Integrity, reCAPTCHA Enterprise) once both clients send tokens.
-5. Automate the console smoke test with Playwright.
-6. Create the real Firebase project and work through `RELEASE_CHECKLIST.md`.
-7. The `complydesk/` Flutter starter from the initial commit is unused and can be removed.
+5. Create the real Firebase project and work through `RELEASE_CHECKLIST.md`.
+6. The `complydesk/` Flutter starter from the initial commit is unused and can be removed.
