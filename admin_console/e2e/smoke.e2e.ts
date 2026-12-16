@@ -128,3 +128,41 @@ test("the audit log records the proposal and the approval", async ({ page }) => 
   await expect(page.getByRole("cell", { name: "DEFINITION_CREATED", exact: true })).toBeVisible();
   await expect(page.getByRole("cell", { name: "DEFINITION_VERSION_APPROVED", exact: true })).toBeVisible();
 });
+
+test("a Super Admin lists the factory compliance master state-wise", async ({ page }) => {
+  // seed:demo loads the built-in factory library.
+  await signIn(page, "super");
+  // Navigate in-app: the session is not kept across a full page load.
+  await page.getByRole("link", { name: "Compliance templates" }).click();
+  await expect(page.getByRole("heading", { name: "Compliance templates" })).toBeVisible();
+  const search = page.getByPlaceholder("Search");
+  await search.fill("FACTORY-LICENCE");
+  await expect(page.getByRole("cell", { name: "GJ-FACTORY-LICENCE" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "MH-FACTORY-LICENCE" })).toBeVisible();
+
+  // Gujarat shows the central items plus Gujarat's own, and nothing from Maharashtra.
+  await field(page, "State").selectOption({ label: "Gujarat (with central)" });
+  await expect(page.getByRole("cell", { name: "GJ-FACTORY-LICENCE" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "MH-FACTORY-LICENCE" })).toHaveCount(0);
+  await search.fill("");
+  await expect(page.getByText("36 records")).toBeVisible();
+  await page.screenshot({ path: "test-results/templates-gujarat.png", fullPage: true });
+
+  await field(page, "State").selectOption({ label: "Maharashtra (with central)" });
+  await search.fill("MH-FIRE");
+  await expect(page.getByRole("cell", { name: "MH-FIRE-FORM-B" })).toBeVisible();
+
+  // Loading again keeps everything and reports it.
+  await page.getByRole("button", { name: "Load factory library" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Load library" }).click();
+  await expect(page.getByText(/0 templates and 0 references added/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Statutory references" }).click();
+  await expect(page.getByRole("heading", { name: "Statutory references" })).toBeVisible();
+  await expect(page.getByText("39 records")).toBeVisible();
+  await field(page, "State").selectOption({ label: "Maharashtra (with central)" });
+  await page.getByPlaceholder("Search").fill("Welfare Fund");
+  await expect(page.getByRole("cell", { name: "Maharashtra Labour Welfare Fund Act, 1953" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "Gujarat Labour Welfare Fund Act, 1953" })).toHaveCount(0);
+  await page.screenshot({ path: "test-results/references-maharashtra.png", fullPage: true });
+});

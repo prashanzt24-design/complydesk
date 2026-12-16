@@ -45,13 +45,24 @@ npm run build
 npm run seed                                  # creates config/lookups, config/system, config/notifications if missing
 ```
 
-Create the first administrator's login in Firebase console → Authentication → Add user, then:
+Create the Super Admin login (email and password) in one step. The password comes from the environment so it does not stay in shell history; use at least 12 characters:
 
 ```bash
-npm run grant-super-admin -- admin@yourcompany.in
+SUPER_ADMIN_PASSWORD='choose-a-strong-password' npm run create-super-admin -- admin@yourcompany.in "Your Name"
 ```
 
-The seed contains only editable lists (states, frequencies, criticality, file types…). It contains **no** statutory definitions or templates: your compliance team creates those in the Admin console.
+If the account already exists (for example created in Firebase console → Authentication → Add user), the same command, or `npm run grant-super-admin -- admin@yourcompany.in`, only grants the Super Admin flag. Further Super Admins are granted from the Admin console.
+
+Sign in to the Admin console with that email and password. The Super Admin sees the **Platform** menu: compliance templates (the compliance master), statutory references, frequency/criticality and other lists, due-date and system settings, and notification settings.
+
+The seed contains only editable lists (states, frequencies, criticality, file types…). To start the compliance master from the built-in factory library (four Labour Codes, other central laws, Gujarat and Maharashtra rules), either click **Load factory library** on Admin console → Compliance templates, or run:
+
+```bash
+npm run seed:library              # adds missing items; never changes items you have edited
+npm run seed:library -- --update  # also refreshes library items nobody has edited
+```
+
+See [COMPLIANCE_LIBRARY.md](COMPLIANCE_LIBRARY.md) for what it contains and how to check it.
 
 ## 5. Deploy the Admin console
 

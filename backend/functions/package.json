@@ -14,7 +14,9 @@
     "seed": "node lib/scripts/seed.js",
     "grant-super-admin": "node lib/scripts/grantSuperAdmin.js",
     "test:all": "npm test && npm run test:integration",
-    "seed:demo": "node lib/scripts/seedDemo.js"
+    "seed:demo": "node lib/scripts/seedDemo.js",
+    "seed:library": "node lib/scripts/seedLibrary.js",
+    "create-super-admin": "node lib/scripts/createSuperAdmin.js"
   },
   "dependencies": {
     "firebase-admin": "^13.4.0",

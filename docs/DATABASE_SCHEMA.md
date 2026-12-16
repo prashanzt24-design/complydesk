@@ -12,8 +12,8 @@ All business dates are ISO strings `YYYY-MM-DD` in Indian Standard Time; audit a
 | `config/lookups` | Lists of `{ code, label, active, … }`: `complianceTypes`, `scopes`, `frequencies` (+`periodMonths`: 1–120, 0 one-time, −1 event; `anchorMonth` 1–12), `criticalities` (+`rank`, `color`), `industries`, `establishmentTypes`, `companyTypes`, `states`, `registrationTypes`, `businessActivities`, `departments`, `evidenceTypes` (+`extensions[]`, `mimeTypes[]`), `obligationStatuses` (+`color`), `definitionStatuses` (+`color`) |
 | `config/system` | `defaultDueWindowDays`, `generationHorizonMonths`, `maxEvidenceSizeMb`, `holidays[]`, `allowDefinitionSelfApproval` |
 | `config/notifications` | `enabled`, `notifyOnWorkflowEvents`, `defaultReminderRule: { offsetsDays[], escalationDays[] }`, `overdueNotifyRoles[]` |
-| `statutoryReferences/{id}` | `lawName`, `actName`, `ruleName`, `section`, `jurisdiction`, `description`, `sourceUrl`, `active` |
-| `complianceTemplates/{id}` | `content` (DefinitionContent), `conditions` (RuleGroup), `active`, `version` |
+| `statutoryReferences/{id}` | `lawName`, `actName`, `ruleName`, `section`, `jurisdiction` (`CENTRAL` or a state code), `description`, `sourceUrl`, `active`, `library` (`{version, loadedAt}` when loaded from the built-in library), `customized` (true once saved from the console; a library reload then leaves it alone) |
+| `complianceTemplates/{id}` | `content` (DefinitionContent), `conditions` (RuleGroup), `jurisdiction` (`CENTRAL` or a state code, for the state-wise list), `active`, `version`, `library`, `customized` (as for statutory references). Library templates use their code as the document id |
 | `auditLogs/{id}` | `actorId`, `actorEmail`, `action`, `recordType`, `recordId`, `companyId`, `establishmentId`, `previous`, `next`, `reason`, `at` |
 
 ## Company

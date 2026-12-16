@@ -40,6 +40,9 @@ async function main() {
   await db.doc("config/lookups").set(DEFAULT_LOOKUPS);
   await db.doc("config/system").set(DEFAULT_SYSTEM);
   await db.doc("config/notifications").set(DEFAULT_NOTIFICATIONS);
+  const { loadComplianceLibrary } = await import("../services/library");
+  const { SYSTEM_ACTOR } = await import("../services/audit");
+  await loadComplianceLibrary(SYSTEM_ACTOR, { update: true });
 
   const superUser = await auth.createUser({ email: "super@demo.local", password: DEMO_PASSWORD, displayName: "Super Admin" }).catch(() => auth.getUserByEmail("super@demo.local"));
   await db.doc(`users/${superUser.uid}`).set({ email: "super@demo.local", displayName: "Super Admin", superAdmin: true, active: true, memberships: {} }, { merge: true });

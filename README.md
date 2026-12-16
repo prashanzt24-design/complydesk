@@ -27,8 +27,8 @@ Requirements: Node.js 22, Java 17+ (for the emulators) and the Firebase CLI (`np
 cd backend/functions
 npm ci
 npm run build
-npm test                      # 41 unit tests of the business rules
-npm run test:integration      # 19 emulator tests (rules + full workflow)
+npm test                      # 51 unit tests of the business rules and the compliance library
+npm run test:integration      # emulator tests (rules, full workflow, push, compliance library)
 
 # Run everything locally
 cd ../..
@@ -38,8 +38,8 @@ firebase emulators:start --project demo-complydesk --only auth,firestore,functio
 cd backend/functions
 export FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 GCLOUD_PROJECT=demo-complydesk
 npm run seed
-# create a user in the Auth emulator UI (http://127.0.0.1:4000/auth), then:
-npm run grant-super-admin -- you@example.com
+SUPER_ADMIN_PASSWORD='choose-a-strong-password' npm run create-super-admin -- you@example.com "Your Name"
+npm run seed:library          # factory compliance library: Labour Codes, central laws, Gujarat, Maharashtra
 
 # Admin console
 cd ../../admin_console

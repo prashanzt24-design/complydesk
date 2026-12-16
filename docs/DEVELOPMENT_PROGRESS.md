@@ -37,6 +37,12 @@ Last updated: 2026-12-15. Branch: `claude/affectionate-brown-csmyax`.
 | 16 | Audit trail and security hardening | Audit trail and rules done. App Check pending |
 | 17 | Testing and release preparation | Backend, rules, Android unit and Compose UI tests done. Android instrumented tests and release steps pending |
 
+## Compliance master and Super Admin login (Dec 2026)
+
+- Built-in factory compliance library: 47 templates and 39 statutory references covering the four Labour Codes, other central laws, and Gujarat and Maharashtra rules ([COMPLIANCE_LIBRARY.md](COMPLIANCE_LIBRARY.md)). Loaded from the console (**Load factory library**) or `npm run seed:library`; reloading never overwrites edited items.
+- Templates carry a jurisdiction (Central or a state), and the templates and references pages list them state-wise.
+- `npm run create-super-admin` creates the Super Admin's email/password login and grants the role in one step.
+
 ## Known gaps and next steps
 
 1. Run the Android app on a device or Android emulator against the Firebase emulators (`npm run seed:demo` gives users for every role) and walk through the screens for each role.

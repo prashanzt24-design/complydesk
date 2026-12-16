@@ -1,8 +1,8 @@
 /**
  * Starting configuration loaded by `npm run seed`. These are editable lookup
- * lists (labels, codes, colours), not compliance content: no statutory
- * definitions or templates are seeded. Administrators maintain all of this
- * from the Admin console afterwards.
+ * lists (labels, codes, colours), not compliance content. The factory
+ * compliance library is loaded separately (`npm run seed:library` or the
+ * Admin console). Administrators maintain all of this from the console.
  */
 const item = (code: string, label: string, extra: Record<string, unknown> = {}) => ({ code, label, active: true, ...extra });
 
@@ -27,6 +27,7 @@ export const DEFAULT_LOOKUPS = {
     item("MONTHLY", "Monthly", { periodMonths: 1, anchorMonth: 4 }),
     item("QUARTERLY", "Quarterly", { periodMonths: 3, anchorMonth: 4 }),
     item("HALF_YEARLY", "Half-yearly", { periodMonths: 6, anchorMonth: 4 }),
+    item("HALF_YEARLY_CY", "Half-yearly (Jan–Jun, Jul–Dec)", { periodMonths: 6, anchorMonth: 1 }),
     item("ANNUAL_FY", "Annual (financial year)", { periodMonths: 12, anchorMonth: 4 }),
     item("ANNUAL_CY", "Annual (calendar year)", { periodMonths: 12, anchorMonth: 1 }),
     item("ONE_TIME", "One time", { periodMonths: 0, anchorMonth: 4 }),
@@ -52,11 +53,12 @@ export const DEFAULT_LOOKUPS = {
   registrationTypes: [
     item("EPF", "EPF registration"), item("ESIC", "ESIC registration"), item("PT", "Professional Tax registration"), item("LWF", "Labour Welfare Fund"),
     item("FACTORY_LICENSE", "Factory licence"), item("SHOP_ACT", "Shops and Establishments registration"), item("CLRA_PE", "Contract Labour principal employer registration"),
-    item("CLRA_LICENSE", "Contract Labour contractor licence"), item("GST", "GST registration"),
+    item("CLRA_LICENSE", "Contract Labour contractor licence"), item("GST", "GST registration"), item("OSH_REGISTRATION", "OSH Code registration"),
   ],
   businessActivities: [
     item("HAZARDOUS_PROCESS", "Hazardous process"), item("NIGHT_SHIFT_WOMEN", "Women employed in night shifts"), item("CANTEEN", "Canteen"),
     item("CRECHE", "Creche"), item("CONTRACT_LABOUR", "Engages contract labour"), item("INTERSTATE_MIGRANT", "Inter-state migrant workers"),
+    item("BOILER", "Operates a boiler"), item("HAZARDOUS_WASTE", "Generates hazardous waste"), item("POLLUTION_CONSENT", "Holds pollution control board consent"),
   ],
   departments: [item("HR", "Human Resources"), item("FINANCE", "Finance"), item("ADMIN", "Administration"), item("EHS", "Environment, Health and Safety"), item("LEGAL", "Legal")],
   evidenceTypes: [

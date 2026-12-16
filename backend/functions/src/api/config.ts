@@ -14,6 +14,7 @@ import { requireSuperAdmin } from "../services/access";
 import { writeAudit } from "../services/audit";
 import { db, fail, Input, REGION } from "../services/common";
 import { DEFAULT_NOTIFICATIONS, DEFAULT_SYSTEM, loadLookups, lookupCodes, LOOKUP_KEYS, validateLookups } from "../services/config";
+import { loadComplianceLibrary } from "../services/library";
 
 const opts = { region: REGION };
 
@@ -98,11 +99,14 @@ export const saveStatutoryReference = onCall(opts, async (request) => {
     active: input.optBool("active", true),
   };
   if (data.sourceUrl && !/^https:\/\//.test(data.sourceUrl)) throw fail.invalid("Source URL must start with https://");
+  data.jurisdiction = data.jurisdiction.trim().toUpperCase();
+  await requireJurisdiction(data.jurisdiction);
   const ref = id ? db.doc(`statutoryReferences/${id}`) : db.collection("statutoryReferences").doc();
   await db.runTransaction(async (tx) => {
     const before = id ? await tx.get(ref) : null;
     if (id && !before?.exists) throw fail.notFound("Statutory reference");
-    tx.set(ref, { ...data, updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid }, { merge: true });
+    // customized: a later library reload leaves this reference as the Super Admin saved it.
+    tx.set(ref, { ...data, customized: true, updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid }, { merge: true });
     writeAudit(tx, caller, { action: before ? "STATUTORY_REFERENCE_UPDATED" : "STATUTORY_REFERENCE_CREATED", recordType: "statutoryReference", recordId: ref.id, companyId: null, previous: before?.data() ?? null, next: data });
   });
   return { referenceId: ref.id };
@@ -122,6 +126,9 @@ export const saveTemplate = onCall(opts, async (request) => {
   if (ruleErrors.length) errors.conditions = ruleErrors.slice(0, 5).join("; ");
   if (Object.keys(errors).length) throw fail.invalid("Please correct the highlighted fields", { fieldErrors: errors });
   const active = input.optBool("active", true);
+  const jurisdiction = (input.optString("jurisdiction", 60) ?? "CENTRAL").trim().toUpperCase();
+  if (!jurisdictionCodes(lookups).includes(jurisdiction)) errors.jurisdiction = "Jurisdiction must be CENTRAL or a configured state";
+  if (Object.keys(errors).length) throw fail.invalid("Please correct the highlighted fields", { fieldErrors: errors });
   const col = db.collection("complianceTemplates");
   const ref = id ? col.doc(id) : col.doc();
   await db.runTransaction(async (tx) => {
@@ -130,15 +137,47 @@ export const saveTemplate = onCall(opts, async (request) => {
     const before = id ? await tx.get(ref) : null;
     if (id && !before?.exists) throw fail.notFound("Template");
     const version = ((before?.get("version") as number | undefined) ?? 0) + 1;
-    tx.set(ref, { content, conditions, active, version, updatedAt: FieldValue.serverTimestamp(), updatedBy: caller.uid });
+    tx.set(ref, {
+      content,
+      conditions,
+      active,
+      version,
+      jurisdiction,
+      // Kept for history; customized stops a library reload from overwriting this template.
+      library: before?.get("library") ?? null,
+      customized: true,
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedBy: caller.uid,
+    });
     writeAudit(tx, caller, {
       action: before ? "TEMPLATE_UPDATED" : "TEMPLATE_CREATED",
       recordType: "complianceTemplate",
       recordId: ref.id,
       companyId: null,
       previous: before?.data() ?? null,
-      next: { content, conditions, active, version },
+      next: { content, conditions, active, version, jurisdiction },
     });
   });
   return { templateId: ref.id };
+});
+
+/** "CENTRAL" plus every configured state code. */
+function jurisdictionCodes(lookups: Awaited<ReturnType<typeof loadLookups>>): string[] {
+  return ["CENTRAL", ...lookups.states.map((s) => s.code)];
+}
+
+async function requireJurisdiction(code: string): Promise<void> {
+  if (!jurisdictionCodes(await loadLookups()).includes(code)) throw fail.invalid("Jurisdiction must be CENTRAL or a configured state code");
+}
+
+/**
+ * Super Admin: load the built-in factory compliance library (Labour Codes,
+ * other central laws, Gujarat and Maharashtra rules) into the statutory
+ * references and compliance templates. With update=true, items not edited
+ * since they were loaded are refreshed; edited items are never overwritten.
+ */
+export const loadFactoryLibrary = onCall({ ...opts, timeoutSeconds: 300 }, async (request) => {
+  const caller = await requireSuperAdmin(request);
+  const update = Input.of(request.data ?? {}).optBool("update", false);
+  return loadComplianceLibrary(caller, { update });
 });
