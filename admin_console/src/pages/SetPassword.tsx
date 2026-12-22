@@ -1,10 +1,12 @@
 /**
- * Public page opened from a login link: the user chooses their password.
+ * Public page opened from an emailed link. Firebase has one action URL for all
+ * its emails, so this page also confirms email addresses (mode=verifyEmail).
+ * Otherwise it is a login link: the user chooses their password.
  * Works for links a Super Admin copied (they point here) and for any Firebase
  * password-reset link whose action URL points here.
  */
-import { FormEvent, useEffect, useState } from "react";
-import { confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { applyActionCode, confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
 import { passwordProblems } from "@domain/passwords";
 import { auth } from "../lib/firebase";
 import { Banner, Button, Loading, TextField, Toggle } from "../components/ui";
@@ -27,6 +29,39 @@ export function toSetPasswordLink(firebaseLink: string): string {
 }
 
 export function SetPassword() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get("mode") === "verifyEmail" ? <ConfirmEmail oobCode={params.get("oobCode") ?? ""} /> : <ChoosePassword />;
+}
+
+function ConfirmEmail({ oobCode }: { oobCode: string }) {
+  const [state, setState] = useState<"checking" | "done" | "failed">("checking");
+  const started = useRef(false);
+
+  useEffect(() => {
+    if (started.current) return; // The code works once; React may run effects twice in development.
+    started.current = true;
+    applyActionCode(auth, oobCode)
+      .then(() => setState("done"))
+      .catch(() => setState("failed"));
+  }, [oobCode]);
+
+  if (state === "checking") return <Loading label="Confirming your email…" />;
+  return (
+    <div className="login">
+      <div className="card login-card">
+        <h1>Confirm your email</h1>
+        {state === "done" ? (
+          <Banner kind="success">Your email is confirmed. Continue to set up your organisation.</Banner>
+        ) : (
+          <Banner kind="error">This link has expired or was already used. If your email is not confirmed yet, sign in and ask for a new link.</Banner>
+        )}
+        <a href="/signup">Continue</a>
+      </div>
+    </div>
+  );
+}
+
+function ChoosePassword() {
   const oobCode = new URLSearchParams(window.location.search).get("oobCode") ?? "";
   const [email, setEmail] = useState<string | null>(null);
   const [checking, setChecking] = useState(true);

@@ -15,7 +15,7 @@ How the paid service works, and the steps to switch it on. Technical set-up of F
 ## Steps
 
 1. **Firebase project** on the Blaze plan, region Mumbai (FIREBASE_SETUP.md, steps 1 and 2). Set a budget alert.
-2. In Authentication, leave client sign-up **enabled**: customers create their own logins. Turn on email enumeration protection. Set the action URL only for the password reset template, not for email verification.
+2. In Authentication, leave client sign-up **enabled**: customers create their own logins. Turn on email enumeration protection. Set the action URL to `https://<website>/set-password`: that page handles both password links and email confirmation. Add the website's domain under Authorised domains.
 3. **Razorpay secrets.** All three must exist before the first deployment. Until the Razorpay account is approved, enter `not-set`; the website and demo work, and checkout tells customers that online payment is not on yet.
 
    ```bash

@@ -55,7 +55,11 @@ test("a visitor signs up, confirms the email and starts the demo", async ({ page
   await expect(page.getByText("Not confirmed yet")).toBeVisible();
 
   const { oobCodes } = await (await request.get("http://127.0.0.1:9099/emulator/v1/projects/demo-complydesk/oobCodes")).json();
-  await request.get(oobCodes.filter((c: { email: string }) => c.email === EMAIL).pop().oobLink);
+  const { oobCode } = oobCodes.filter((c: { email: string }) => c.email === EMAIL).pop();
+  const emailed = await page.context().newPage();
+  await emailed.goto(`/set-password?mode=verifyEmail&oobCode=${encodeURIComponent(oobCode)}`);
+  await expect(emailed.getByText("Your email is confirmed")).toBeVisible();
+  await emailed.close();
   await expect(page.getByRole("heading", { name: "Tell us about your organisation" })).toBeVisible();
   await field(page, "Phone").fill("+91 98250 12345");
   await field(page, "Organisation name").fill(ORG);
