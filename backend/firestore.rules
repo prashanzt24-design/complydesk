@@ -34,8 +34,23 @@ service cloud.firestore {
       return get(memberPath(companyId)).data;
     }
 
+    function companyDoc(companyId) {
+      return get(/databases/$(database)/documents/companies/$(companyId)).data;
+    }
+
+    // A customer's company stops being readable the moment its plan ends.
+    // Companies without a plan (created by a Super Admin) have no end date.
     function companyActive(companyId) {
-      return get(/databases/$(database)/documents/companies/$(companyId)).data.get('status', 'ACTIVE') == 'ACTIVE';
+      return companyDoc(companyId).get('status', 'ACTIVE') == 'ACTIVE'
+        && (!('billing' in companyDoc(companyId)) || companyDoc(companyId).billing.accessUntil > request.time);
+    }
+
+    // Members may still open the company record itself, so the app can say why access stopped.
+    function memberOfOpenCompany(companyId) {
+      return activeUser()
+        && exists(memberPath(companyId))
+        && member(companyId).get('active', false) == true
+        && companyDoc(companyId).get('status', 'ACTIVE') == 'ACTIVE';
     }
 
     function activeMember(companyId) {
@@ -98,14 +113,33 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Only the owner can list the whole law library; customers open the items
+    // recommended to them.
     match /complianceTemplates/{id} {
-      allow read: if superAdmin() || (activeUser() && resource.data.active == true);
+      allow get: if superAdmin() || (activeUser() && resource.data.active == true);
+      allow list: if superAdmin();
+      allow write: if false;
+    }
+
+    // ------------------------------------------------------------- billing
+    match /accounts/{accountId} {
+      allow read: if superAdmin() || (activeUser() && request.auth.uid == accountId);
+      allow write: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow read: if superAdmin() || (activeUser() && resource.data.accountId == request.auth.uid);
+      allow write: if false;
+    }
+
+    match /platform/{docId} {
+      allow read: if superAdmin();
       allow write: if false;
     }
 
     // ----------------------------------------------------------- companies
     match /companies/{companyId} {
-      allow read: if companyReader(companyId);
+      allow read: if superAdmin() || memberOfOpenCompany(companyId);
       allow write: if false;
 
       match /members/{uid} {

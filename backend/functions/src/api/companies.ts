@@ -6,10 +6,12 @@ import { onCall } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions/v2";
 import { passwordProblems } from "../domain/passwords";
 import { COMPANY_ROLES, CompanyRole } from "../domain/types";
-import { requireCaller, requireCompanyCaller, requireSuperAdmin } from "../services/access";
+import { Caller, requireCaller, requireCompanyCaller, requireSuperAdmin } from "../services/access";
 import { writeAudit } from "../services/audit";
 import { auth, db, fail, Input, REGION } from "../services/common";
 import { loadLookups, Lookups } from "../services/config";
+import { AccountDoc, accountRef, accountUsage, companyAccount, companyBilling, loadBilling, plainGet, requireRoom, txGet } from "../services/billing";
+import { addOwner } from "./billing";
 import { removeAllDevices } from "./devices";
 
 const opts = { region: REGION };
@@ -47,10 +49,14 @@ function parseCompanyProfile(input: Input, lookups: Lookups) {
   return profile;
 }
 
-/** Super Admin: create a company. */
+/**
+ * Super Admin: create a company with no plan or limits. The owner of a customer
+ * account may also create companies, within their plan.
+ */
 export const createCompany = onCall(opts, async (request) => {
-  const caller = await requireSuperAdmin(request);
+  const caller = await requireCaller(request);
   const input = Input.of(request.data);
+  if (!caller.superAdmin) return createOwnCompany(caller, input);
   const lookups = await loadLookups();
   const profile = parseCompanyProfile(input, lookups);
   const ref = db.collection("companies").doc();
@@ -68,6 +74,31 @@ export const createCompany = onCall(opts, async (request) => {
   await batch.commit();
   return { companyId: ref.id };
 });
+
+async function createOwnCompany(caller: Caller, input: Input): Promise<{ companyId: string }> {
+  if (!(await accountRef(caller.uid).get()).exists) throw fail.denied("Only a Super Admin can perform this action");
+  const [lookups, settings] = await Promise.all([loadLookups(), loadBilling()]);
+  const profile = parseCompanyProfile(input, lookups);
+  const ref = db.collection("companies").doc();
+  await db.runTransaction(async (tx) => {
+    const account = (await tx.get(accountRef(caller.uid))).data() as AccountDoc;
+    if (account.accessUntil.toMillis() <= Date.now()) throw fail.denied("Your plan has ended. Renew it to add a company.");
+    requireRoom(settings, account.plan, "companies", (await accountUsage(account.companyIds, txGet(tx))).companies);
+    tx.create(ref, {
+      ...profile,
+      status: "ACTIVE",
+      settings: { dueWindowDays: null, allowDefinitionSelfApproval: false },
+      billing: companyBilling(caller.uid, account),
+      createdAt: FieldValue.serverTimestamp(),
+      createdBy: caller.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(accountRef(caller.uid), { companyIds: FieldValue.arrayUnion(ref.id), updatedAt: FieldValue.serverTimestamp() });
+    addOwner(tx, ref, { uid: caller.uid, email: caller.email, displayName: caller.displayName }, profile.name, true);
+    writeAudit(tx, caller, { action: "COMPANY_CREATED", recordType: "company", recordId: ref.id, companyId: ref.id, next: profile });
+  });
+  return { companyId: ref.id };
+}
 
 /** Super Admin or Company Admin: update a company profile and settings. */
 export const updateCompany = onCall(opts, async (request) => {
@@ -151,6 +182,7 @@ export const upsertEstablishment = onCall(opts, async (request) => {
   requireLookupList(lookups, "businessActivities", data.businessActivities, "Business activity");
   requireLookupList(lookups, "departments", data.departments, "Department");
 
+  const settings = await loadBilling();
   const col = db.collection(`companies/${companyId}/establishments`);
   const ref = establishmentId ? col.doc(establishmentId) : col.doc();
   await db.runTransaction(async (tx) => {
@@ -158,6 +190,10 @@ export const upsertEstablishment = onCall(opts, async (request) => {
     if (dupe.docs.some((d) => d.id !== ref.id)) throw fail.exists(`An establishment with code ${data.code} already exists`);
     const before = establishmentId ? await tx.get(ref) : null;
     if (establishmentId && !before?.exists) throw fail.notFound("Establishment");
+    if (data.status === "ACTIVE" && before?.get("status") !== "ACTIVE") {
+      const account = await companyAccount(companyId, txGet(tx));
+      if (account) requireRoom(settings, account.data.plan, "establishments", (await accountUsage(account.data.companyIds, txGet(tx))).establishments);
+    }
     tx.set(ref, { ...data, updatedAt: FieldValue.serverTimestamp(), ...(before ? {} : { createdAt: FieldValue.serverTimestamp(), createdBy: caller.uid }) }, { merge: true });
     writeAudit(tx, caller, {
       action: before ? "ESTABLISHMENT_UPDATED" : "ESTABLISHMENT_CREATED",
@@ -174,8 +210,9 @@ export const upsertEstablishment = onCall(opts, async (request) => {
 
 /**
  * Company Admin (or Super Admin): add or update a member. Only a Super Admin
- * may grant or remove the COMPANY_ADMIN role. Users cannot change their own
- * membership. New users receive a password set-up link, unless a Super Admin
+ * or the customer who owns the account may grant or remove the COMPANY_ADMIN
+ * role. Users cannot change their own membership, except that an account owner
+ * may change their own working roles. New users receive a password set-up link, unless a Super Admin
  * sets their first password (optional `password`, new users only).
  */
 export const upsertMember = onCall(opts, async (request) => {
@@ -201,13 +238,31 @@ export const upsertMember = onCall(opts, async (request) => {
     if (missing.length) throw fail.invalid(`Unknown establishments: ${missing.join(", ")}`);
   }
 
+  // Check the plan's user limit before any login is created; the transaction below checks it again.
+  const settings = await loadBilling();
+  const checkUserLimit = async (uid: string | null, get = plainGet) => {
+    if (!active) return;
+    const account = await companyAccount(companyId, get);
+    if (!account) return;
+    const usage = await accountUsage(account.data.companyIds, get);
+    if (uid === null || !usage.userIds.has(uid)) requireRoom(settings, account.data.plan, "users", usage.users);
+  };
+
   let user;
   let passwordSetupLink: string | null = null;
   let created = false;
   try {
     user = await auth.getUserByEmail(email);
+    // Sign-up is public, so an unconfirmed login nobody has used yet may belong to
+    // someone else who typed this address. Replace it rather than trust it.
+    if (!user.emailVerified && !(await db.doc(`users/${user.uid}`).get()).exists) {
+      await checkUserLimit(null);
+      await auth.deleteUser(user.uid);
+      user = await auth.getUserByEmail(email); // throws user-not-found, so a fresh login is created below
+    }
   } catch (e: unknown) {
     if ((e as { code?: string }).code !== "auth/user-not-found") throw e;
+    await checkUserLimit(null);
     user = await auth.createUser({ email, displayName, emailVerified: false, disabled: false, ...(password !== null ? { password } : {}) });
     created = true;
     if (password === null) {
@@ -219,7 +274,9 @@ export const upsertMember = onCall(opts, async (request) => {
     }
   }
   if (password !== null && !created) throw fail.conflict("This user already has an account. Use Login and password on the Users page to change their password.");
-  if (user.uid === caller.uid) throw fail.denied("You cannot change your own membership. Ask another administrator.");
+  if (user.uid === caller.uid && !(caller.accountOwner && active && roles.includes("COMPANY_ADMIN") && establishmentIds.length === 0)) {
+    throw fail.denied(caller.accountOwner ? "As the account owner you must stay an active Company Admin with access to every establishment." : "You cannot change your own membership. Ask another administrator.");
+  }
 
   const companyRef = db.doc(`companies/${companyId}`);
   const memberRef = db.doc(`companies/${companyId}/members/${user.uid}`);
@@ -228,8 +285,11 @@ export const upsertMember = onCall(opts, async (request) => {
     const [company, before, userDoc] = await Promise.all([tx.get(companyRef), tx.get(memberRef), tx.get(userRef)]);
     const prevRoles: string[] = before.get("roles") ?? [];
     const adminChanged = prevRoles.includes("COMPANY_ADMIN") !== roles.includes("COMPANY_ADMIN");
-    if (adminChanged && !caller.superAdmin) throw fail.denied("Only a Super Admin can grant or remove the Company Admin role");
-    if (!caller.superAdmin && prevRoles.includes("COMPANY_ADMIN") && !active) throw fail.denied("Only a Super Admin can deactivate a Company Admin");
+    const mayManageAdmins = caller.superAdmin || caller.accountOwner;
+    if (!mayManageAdmins && user.uid === company.get("billing.accountId")) throw fail.denied("Only the account owner can change their own membership");
+    if (adminChanged && !mayManageAdmins) throw fail.denied(company.get("billing.accountId") ? "Only the account owner can grant or remove the Company Admin role" : "Only a Super Admin can grant or remove the Company Admin role");
+    await checkUserLimit(user.uid, txGet(tx));
+    if (!mayManageAdmins && prevRoles.includes("COMPANY_ADMIN") && !active) throw fail.denied("Only a Super Admin can deactivate a Company Admin");
     const member = { uid: user.uid, email, displayName, roles, establishmentIds, active, updatedAt: FieldValue.serverTimestamp() };
     tx.set(memberRef, before.exists ? member : { ...member, createdAt: FieldValue.serverTimestamp() }, { merge: true });
     const membership = { companyName: company.get("name") ?? "", roles, active };
@@ -348,6 +408,8 @@ export const setSuperAdmin = onCall(opts, async (request) => {
     throw fail.notFound("User");
   });
   if (user.uid === caller.uid && !superAdmin) throw fail.denied("You cannot remove your own Super Admin access");
+  // Sign-up is public: never promote a login whose owner has not confirmed the address or been added by an administrator.
+  if (superAdmin && !user.emailVerified && !(await db.doc(`users/${user.uid}`).get()).exists) throw fail.conflict("This person has not confirmed their email address yet");
   const batch = db.batch();
   batch.set(db.doc(`users/${user.uid}`), { email, displayName: user.displayName ?? email, superAdmin, active: true, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   writeAudit(batch, caller, { action: superAdmin ? "SUPER_ADMIN_GRANTED" : "SUPER_ADMIN_REVOKED", recordType: "user", recordId: user.uid, companyId: null, next: { superAdmin } });

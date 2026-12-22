@@ -16,6 +16,7 @@ import { ComplianceTemplate, DefinitionContent } from "../domain/types";
 import { requireCompanyCaller } from "../services/access";
 import { writeAudit } from "../services/audit";
 import { db, fail, Input, REGION } from "../services/common";
+import { statesCoveredForCompany } from "../services/billing";
 import { allTargets, loadCompanyContext } from "../services/companyData";
 import { createInTx, validateOrThrow } from "./definitions";
 
@@ -29,12 +30,18 @@ export const generateRecommendations = onCall(opts, async (request) => {
   const input = Input.of(request.data);
   const companyId = input.id("companyId");
   const caller = await requireCompanyCaller(request, companyId, ["COMPANY_ADMIN"]);
-  const [ctx, templatesSnap, defsSnap] = await Promise.all([
+  const [states, ctx, templatesSnap, defsSnap] = await Promise.all([
+    statesCoveredForCompany(companyId),
     loadCompanyContext(companyId),
     db.collection("complianceTemplates").where("active", "==", true).get(),
     db.collection(`companies/${companyId}/definitions`).select("code", "current", "pending", "lastProposed").get(),
   ]);
-  const templates: ComplianceTemplate[] = templatesSnap.docs.map((d) => ({
+  // A plan can limit which states' law lists are included; central laws always are.
+  const included = templatesSnap.docs.filter((d) => {
+    const jurisdiction = String(d.get("jurisdiction") ?? "CENTRAL");
+    return states === null || jurisdiction === "CENTRAL" || states.includes(jurisdiction);
+  });
+  const templates: ComplianceTemplate[] = included.map((d) => ({
     id: d.id,
     version: (d.get("version") as number) ?? 1,
     active: true,

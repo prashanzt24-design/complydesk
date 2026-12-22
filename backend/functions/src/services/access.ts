@@ -2,6 +2,7 @@
  * Server-side authorisation. Every callable resolves the caller through these
  * helpers; hidden buttons in the clients are never relied on for security.
  */
+import type { Timestamp } from "firebase-admin/firestore";
 import { CallableRequest } from "firebase-functions/v2/https";
 import { COMPANY_ROLES, CompanyRole } from "../domain/types";
 import { db, fail } from "./common";
@@ -18,6 +19,8 @@ export interface CompanyCaller extends Caller {
   roles: CompanyRole[];
   /** Empty list = access to every establishment. */
   establishmentIds: string[];
+  /** True for the customer who signed up and pays for this company. */
+  accountOwner: boolean;
 }
 
 export interface MemberDoc {
@@ -65,6 +68,8 @@ export async function requireCompanyCaller(
   const company = await db.doc(`companies/${companyId}`).get();
   if (!company.exists) throw fail.notFound("Company");
   if (company.get("status") === "INACTIVE" && !caller.superAdmin) throw fail.denied("This company has been deactivated");
+  const accessUntil = company.get("billing.accessUntil") as Timestamp | undefined;
+  if (accessUntil && accessUntil.toMillis() <= Date.now() && !caller.superAdmin) throw fail.denied("This company's ComplyDesk plan has ended. Its records are safe; renew the plan to continue.");
   const memberSnap = await db.doc(`companies/${companyId}/members/${caller.uid}`).get();
   const member = memberSnap.data() as MemberDoc | undefined;
   let roles: CompanyRole[] = [];
@@ -78,7 +83,7 @@ export async function requireCompanyCaller(
   if (allowedRoles && !roles.some((r) => allowedRoles.includes(r))) {
     throw fail.denied(`This action requires one of these roles: ${allowedRoles.join(", ")}`);
   }
-  return { ...caller, companyId, roles, establishmentIds };
+  return { ...caller, companyId, roles, establishmentIds, accountOwner: company.get("billing.accountId") === caller.uid };
 }
 
 export function canAccessEstablishment(caller: Pick<CompanyCaller, "establishmentIds" | "superAdmin">, establishmentId: string | null): boolean {

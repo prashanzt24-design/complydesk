@@ -5,7 +5,7 @@
  *  - maintain the `overdue` flag on open obligations,
  *  - send reminders, overdue notices and escalations (each at most once).
  */
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { logger } from "firebase-functions/v2";
 import { onCall } from "firebase-functions/v2/https";
 import { onSchedule } from "firebase-functions/v2/scheduler";
@@ -18,6 +18,8 @@ import { chunk, db, Input, REGION } from "../services/common";
 import { loadNotificationSettings } from "../services/config";
 import { generateForCompany, historyEntry } from "../services/generation";
 import { NotificationInput, sendNotificationsOnce } from "../services/notify";
+import { RAZORPAY_SECRETS } from "../services/razorpay";
+import { maintainAccounts } from "./billing";
 
 const OPEN_STATUSES: ObligationStatus[] = ["PENDING", "DUE", "IN_PROGRESS", "SUBMITTED", "UNDER_REVIEW", "RETURNED", "OVERDUE"];
 
@@ -96,10 +98,13 @@ export async function maintainCompany(companyId: string, actor = SYSTEM_ACTOR): 
 }
 
 /** Scheduled daily run for every active company. One company's failure does not stop the others. */
-export const dailyMaintenance = onSchedule({ schedule: "0 6 * * *", timeZone: "Asia/Kolkata", region: REGION, timeoutSeconds: 540, memory: "512MiB" }, async () => {
+export const dailyMaintenance = onSchedule({ schedule: "0 6 * * *", timeZone: "Asia/Kolkata", region: REGION, timeoutSeconds: 540, memory: "512MiB", secrets: RAZORPAY_SECRETS }, async () => {
   const companies = await db.collection("companies").where("status", "==", "ACTIVE").get();
   const results: MaintenanceResult[] = [];
   for (const c of companies.docs) {
+    // Nothing is generated or sent for a customer whose plan has ended.
+    const accessUntil = c.get("billing.accessUntil") as Timestamp | undefined;
+    if (accessUntil && accessUntil.toMillis() <= Date.now()) continue;
     try {
       results.push(await maintainCompany(c.id));
     } catch (e) {
@@ -107,6 +112,7 @@ export const dailyMaintenance = onSchedule({ schedule: "0 6 * * *", timeZone: "A
       results.push({ companyId: c.id, created: 0, statusChanges: 0, notifications: 0, error: String(e) });
     }
   }
+  await maintainAccounts().catch((e) => logger.error("Plan reminders failed", { error: String(e) }));
   const batch = db.batch();
   writeAudit(batch, SYSTEM_ACTOR, { action: "DAILY_MAINTENANCE", recordType: "system", recordId: todayInIndia(), companyId: null, next: { results } });
   await batch.commit();

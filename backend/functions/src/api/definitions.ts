@@ -34,7 +34,7 @@ import {
 } from "../domain/definitions";
 import { detectDuplicate, ExistingDefinition } from "../domain/recommendations";
 import { DefinitionContent, DefinitionStatus } from "../domain/types";
-import { CompanyCaller, requireCompanyCaller } from "../services/access";
+import { CompanyCaller, loadMembers, requireCompanyCaller } from "../services/access";
 import { writeAudit } from "../services/audit";
 import { db, fail, Input, REGION } from "../services/common";
 import { loadLookups, loadSystemSettings, lookupCodes } from "../services/config";
@@ -221,8 +221,11 @@ export const decideDefinition = onCall(opts, async (request) => {
   const remarks = input.optString("remarks", 1000);
   if (decision === "REJECT" && !remarks) throw fail.invalid("Remarks are required when rejecting a definition");
   const [system, company] = await Promise.all([loadSystemSettings(), db.doc(`companies/${companyId}`).get()]);
-  // Self-approval needs both the platform and the company to allow it.
-  const selfApprovalAllowed = system.allowDefinitionSelfApproval === true && company.get("settings.allowDefinitionSelfApproval") === true;
+  // Self-approval needs both the platform and the company to allow it, except that
+  // a customer company with a single administrator has nobody else to ask.
+  const soleAdmin = async () => (await loadMembers(companyId)).filter((m) => m.roles.includes("COMPANY_ADMIN")).length === 1;
+  const selfApprovalAllowed =
+    (system.allowDefinitionSelfApproval === true && company.get("settings.allowDefinitionSelfApproval") === true) || (!!company.get("billing.accountId") && (await soleAdmin()));
 
   const ref = defsCol(companyId).doc(definitionId);
   const status = await db.runTransaction(async (tx) => {

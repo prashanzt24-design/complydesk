@@ -43,6 +43,18 @@ beforeAll(async () => {
     await member("plant2maker", ["MAKER"], [E2]);
     await member("gone", ["MAKER"]);
     await setDoc(doc(db, "config/lookups"), { states: [] });
+    // Two customers: one with a running plan, one whose plan has ended.
+    for (const [id, until] of [["paid", Date.now() + 3_600_000], ["ended", Date.now() - 1000]] as const) {
+      await user(`${id}Owner`);
+      await setDoc(doc(db, `companies/${id}`), { name: id, status: "ACTIVE", billing: { accountId: `${id}Owner`, plan: "STANDARD", accessUntil: new Date(until) } });
+      await setDoc(doc(db, `companies/${id}/members/${id}Owner`), { uid: `${id}Owner`, roles: ["COMPANY_ADMIN"], establishmentIds: [], active: true });
+      await setDoc(doc(db, `companies/${id}/definitions/d1`), { code: "X", status: "ACTIVE" });
+      await setDoc(doc(db, `accounts/${id}Owner`), { plan: "STANDARD" });
+      await setDoc(doc(db, `payments/${id}Pay`), { accountId: `${id}Owner`, total: 1 });
+    }
+    await setDoc(doc(db, "platform/billing"), { trialDays: 14 });
+    await setDoc(doc(db, "checkouts/c1"), { accountId: "paidOwner" });
+    await setDoc(doc(db, "complianceTemplates/t1"), { active: true });
     await setDoc(doc(db, `companies/${C}/definitions/d1`), { code: "X", status: "ACTIVE" });
     await setDoc(doc(db, `companies/${C}/obligations/o1`), { establishmentId: E1, status: "DUE" });
     await setDoc(doc(db, `companies/${C}/obligations/o1/history/h1`), { action: "GENERATED" });
@@ -69,6 +81,32 @@ describe("firestore rules", () => {
     await assertFails(getDoc(doc(as("gone"), `companies/${C}`)));
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), `companies/${C}`)));
     await assertSucceeds(getDoc(doc(as("super"), `companies/${C}`)));
+  });
+
+  it("closes a customer's records when the plan ends, but keeps billing open", async () => {
+    await assertSucceeds(getDoc(doc(as("paidOwner"), "companies/paid/definitions/d1")));
+    await assertFails(getDoc(doc(as("endedOwner"), "companies/ended/definitions/d1")));
+    await assertSucceeds(getDoc(doc(as("super"), "companies/ended/definitions/d1")));
+    await assertSucceeds(getDoc(doc(as("endedOwner"), "companies/ended")));
+    await assertSucceeds(getDoc(doc(as("endedOwner"), "accounts/endedOwner")));
+    await assertSucceeds(getDocs(query(collection(as("endedOwner"), "payments"), where("accountId", "==", "endedOwner"))));
+  });
+
+  it("keeps each customer's billing private and read-only", async () => {
+    await assertFails(getDoc(doc(as("paidOwner"), "accounts/endedOwner")));
+    await assertFails(getDoc(doc(as("paidOwner"), "payments/endedPay")));
+    await assertFails(getDocs(collection(as("paidOwner"), "payments")));
+    await assertFails(getDocs(collection(as("paidOwner"), "accounts")));
+    await assertFails(updateDoc(doc(as("endedOwner"), "accounts/endedOwner"), { plan: "FULL" }));
+    await assertFails(updateDoc(doc(as("super"), "accounts/endedOwner"), { plan: "FULL" }));
+    await assertFails(getDoc(doc(as("paidOwner"), "platform/billing")));
+    await assertFails(getDoc(doc(as("paidOwner"), "checkouts/c1")));
+    await assertSucceeds(getDocs(collection(as("super"), "accounts")));
+  });
+
+  it("does not let customers copy the whole law library", async () => {
+    await assertSucceeds(getDoc(doc(as("paidOwner"), "complianceTemplates/t1")));
+    await assertFails(getDocs(query(collection(as("paidOwner"), "complianceTemplates"), where("active", "==", true))));
   });
 
   it("restricts obligations to the member's establishments", async () => {
