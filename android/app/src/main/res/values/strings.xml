@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ComplyDesk</string>
+    <string name="channel_reminders">Compliance reminders</string>
+    <string name="channel_reminders_desc">Due-date reminders and overdue notices for your compliances</string>
+    <string name="channel_workflow">Workflow updates</string>
+    <string name="channel_workflow_desc">Submissions, reviews, returns and approvals</string>
+    <string name="channel_sync">Synchronisation</string>
+    <string name="channel_sync_desc">Problems sending offline changes</string>
+</resources>

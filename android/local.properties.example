@@ -1,0 +1,15 @@
+# Copy to local.properties (never commit it) and fill in from the Firebase console:
+# Project settings > General > Your apps > Android app.
+sdk.dir=/path/to/Android/sdk
+complydesk.firebase.projectId=your-project-id
+complydesk.firebase.apiKey=your-android-api-key
+complydesk.firebase.appId=1:000000000000:android:0000000000000000
+complydesk.firebase.storageBucket=your-project-id.firebasestorage.app
+# Project number (Project settings > Cloud Messaging > Sender ID), e.g. 123456789012. Empty = push off;
+# the app then relies on its live listener and the 4-hourly background check.
+complydesk.firebase.senderId=
+complydesk.functions.region=asia-south1
+# true = use the local Firebase emulators (10.0.2.2 from the Android emulator).
+# With the emulators use projectId demo-complydesk and any API key of the form AIza + 35 characters.
+complydesk.useEmulators=false
+complydesk.emulatorHost=10.0.2.2
