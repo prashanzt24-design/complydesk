@@ -1,4 +1,5 @@
 import { FormEvent, useState } from "react";
+import { Link } from "react-router-dom";
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
 import { auth, configMissing } from "../lib/firebase";
 import { Banner, Button, TextField } from "../components/ui";
@@ -61,8 +62,9 @@ export function Login() {
   return (
     <div className="login">
       <form className="card login-card" onSubmit={submit}>
-        <h1>ComplyDesk Admin</h1>
-        <p className="muted">Sign in with your administrator account.</p>
+        <Link to="/" className="site-brand">ComplyDesk</Link>
+        <h1>Sign in</h1>
+        <p className="muted">For account owners and company administrators.</p>
         {configMissing && <Banner kind="warning">Firebase is not configured. Copy .env.example to .env.local and fill in your project's web app settings.</Banner>}
         <TextField label="Email" type="email" value={email} onChange={setEmail} required />
         <TextField label="Password" type="password" value={password} onChange={setPassword} required />
@@ -74,6 +76,7 @@ export function Login() {
         <Button variant="text" type="button" onClick={reset} disabled={busy}>
           Forgot password?
         </Button>
+        <p>New to ComplyDesk? <Link to="/signup">Start a free demo</Link></p>
       </form>
     </div>
   );

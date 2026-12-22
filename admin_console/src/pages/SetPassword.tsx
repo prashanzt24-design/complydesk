@@ -74,7 +74,7 @@ export function SetPassword() {
         {done ? (
           <>
             <Banner kind="success">Your password is set. Sign in to the ComplyDesk app with {email} and your new password.</Banner>
-            <a href="/">Administrators: go to the admin sign-in</a>
+            <a href="/login">Administrators: go to the admin sign-in</a>
           </>
         ) : email ? (
           <>

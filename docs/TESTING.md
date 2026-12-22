@@ -93,3 +93,11 @@ Limitation: Robolectric never settles once a text field sits inside a dialog win
 If Maven Central answers `429 Too Many Requests` (seen from some cloud networks for Robolectric's large runtime jars), point Gradle and Robolectric at Google's mirror of Maven Central from a local init script in `~/.gradle/init.d/` rather than changing the project: replace the `MavenRepo` repository with `https://storage.googleapis.com/maven-central/maven2/`, and set the test system property `robolectric.dependency.repo.url` to the same URL.
 
 `android/scripts/run-e2e.sh` runs the app's data layer end to end against the Firebase emulators with demo data from `npm run seed:demo`: sign-in, sync into Room, an offline conflict, offline start + evidence upload + submit, request replay, checker verification, approver download and approval, and event recording. See `android/README.md`. Planned: instrumented tests and a manual walk-through on a device.
+
+## Plans and payments
+
+- `test/domain/billing.test.ts`: prices, GST split, periods, upgrades, limits, invoice numbers.
+- `test/integration/billing.test.ts`: demo sign-up, limits, checkout signatures, webhook renewals and refunds (Razorpay's API is simulated), pausing and reminders.
+- `admin_console/e2e/saas.e2e.ts`: the customer and owner journey in a browser, with practice payments.
+
+firebase-tools 16 needs Java 25 or newer for the emulators.

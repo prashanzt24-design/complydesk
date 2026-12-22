@@ -57,6 +57,7 @@ To deploy to a real Firebase project, follow [`docs/FIREBASE_SETUP.md`](docs/FIR
 - [PRD](docs/PRD.md) — what the product does and for whom
 - [Architecture](docs/ARCHITECTURE.md) — components, data flow, design decisions
 - [Database schema](docs/DATABASE_SCHEMA.md) — Firestore collections and Storage paths
+- [Going live and selling](docs/GO_LIVE.md) — plans, payments and the steps to launch
 - [Firebase setup](docs/FIREBASE_SETUP.md) — project creation, configuration and deployment
 - [Security](docs/SECURITY.md) — authentication, authorisation, isolation, audit
 - [Testing](docs/TESTING.md) — what is tested and how to run it

@@ -1,25 +1,39 @@
 import { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink, useLocation } from "react-router-dom";
 import { orderBy } from "firebase/firestore";
+import type { Timestamp } from "firebase/firestore";
+import { accountState } from "@domain/billing";
+import { diffDays, todayInIndia } from "@domain/dates";
 import { signOut } from "firebase/auth";
 import { auth } from "../lib/firebase";
-import { useCollection } from "../lib/hooks";
+import { useCollection, useDocument } from "../lib/hooks";
 import { useSession } from "../lib/session";
 
 interface NavItem {
   to: string;
   label: string;
   superOnly?: boolean;
+  ownerOnly?: boolean;
   needsCompany?: boolean;
 }
 
 const NAV: Array<{ section: string; items: NavItem[] }> = [
+  {
+    section: "Business",
+    items: [
+      { to: "/business", label: "My business", superOnly: true },
+      { to: "/business/customers", label: "Customers", superOnly: true },
+      { to: "/business/payments", label: "Payments", superOnly: true },
+      { to: "/business/settings", label: "Prices and settings", superOnly: true },
+    ],
+  },
   { section: "Overview", items: [{ to: "/", label: "Dashboard", needsCompany: true }] },
   {
     section: "Organisation",
     items: [
       { to: "/companies", label: "Company management" },
       { to: "/users", label: "Users and roles", needsCompany: true },
+      { to: "/billing", label: "Plan and billing", ownerOnly: true },
     ],
   },
   {
@@ -75,7 +89,12 @@ function CompanySwitcher() {
 }
 
 export function Layout({ children }: { children: ReactNode }) {
-  const { profile, user, isSuperAdmin, companyId } = useSession();
+  const { profile, user, isSuperAdmin, companyId, account } = useSession();
+  const { pathname } = useLocation();
+  const company = useDocument<{ billing?: { accountId: string; accessUntil: Timestamp } }>(companyId && !isSuperAdmin ? `companies/${companyId}` : null);
+  const until = company.data?.billing?.accessUntil;
+  const closed = !!until && until.toMillis() <= Date.now();
+  const billingPage = pathname === "/billing" || pathname.startsWith("/invoice/");
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -83,13 +102,13 @@ export function Layout({ children }: { children: ReactNode }) {
         <CompanySwitcher />
         <nav aria-label="Main">
           {NAV.map((s) => {
-            const items = s.items.filter((i) => (!i.superOnly || isSuperAdmin) && (!i.needsCompany || companyId));
+            const items = s.items.filter((i) => (!i.superOnly || isSuperAdmin) && (!i.ownerOnly || account) && (!i.needsCompany || (companyId && !closed)));
             if (items.length === 0) return null;
             return (
               <div key={s.section} className="nav-section">
                 <div className="nav-title">{s.section}</div>
                 {items.map((i) => (
-                  <NavLink key={i.to} to={i.to} end={i.to === "/"}>
+                  <NavLink key={i.to} to={i.to} end={i.to === "/" || i.to === "/business"}>
                     {i.label}
                   </NavLink>
                 ))}
@@ -99,13 +118,42 @@ export function Layout({ children }: { children: ReactNode }) {
         </nav>
         <div className="who">
           <div>{profile?.displayName || user?.email}</div>
-          <small className="muted">{isSuperAdmin ? "Super Admin" : "Company Admin"}</small>
+          <small className="muted">{isSuperAdmin ? "Super Admin" : account ? "Account owner" : "Company Admin"}</small>
           <button className="btn text" onClick={() => signOut(auth)}>
             Sign out
           </button>
         </div>
       </aside>
-      <main className="content">{children}</main>
+      <main className="content">
+        {!billingPage && !closed && <PlanReminder />}
+        {closed && !billingPage ? <PlanEnded owner={company.data?.billing?.accountId === user?.uid} /> : children}
+      </main>
+    </div>
+  );
+}
+
+/** Tells the account owner when the demo or plan is about to end. */
+function PlanReminder() {
+  const { account } = useSession();
+  if (!account || account.autoRenew?.status === "ACTIVE") return null;
+  const today = todayInIndia();
+  const left = diffDays(today, account.periodEnd);
+  const demo = account.plan === "DEMO";
+  if (accountState(account, today, 0) === "PAUSED" || left > (demo ? 14 : 15)) return null;
+  const when = left < 0 ? "has ended" : left === 0 ? "ends today" : `ends in ${left} day${left === 1 ? "" : "s"}`;
+  return (
+    <div className={`banner ${left <= 3 ? "warning" : "info"}`} role="status">
+      <div>Your {demo ? "free demo" : "plan"} {when}. <Link to="/billing">{demo ? "Choose a plan" : "Renew now"}</Link></div>
+    </div>
+  );
+}
+
+function PlanEnded({ owner }: { owner: boolean }) {
+  return (
+    <div className="state empty">
+      <strong>This company's ComplyDesk access has ended</strong>
+      <div>All records are safe and open again as soon as the plan is renewed.</div>
+      {owner ? <Link className="btn primary" to="/billing">See plans and pay</Link> : <div>Ask the person who set up ComplyDesk for your company to renew it.</div>}
     </div>
   );
 }

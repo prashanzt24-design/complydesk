@@ -48,15 +48,21 @@ const toOptions = (items: Array<{ code: string; label: string }>) => items.map((
 const int = (v: string) => (v === "" ? 0 : Math.max(0, Math.floor(Number(v)) || 0));
 
 export function CompaniesPage() {
-  const { isSuperAdmin, companyId, setCompanyId } = useSession();
+  const { isSuperAdmin, companyId, setCompanyId, account } = useSession();
   const navigate = useNavigate();
   const companies = useCollection<Company>(isSuperAdmin ? "companies" : null, [orderBy("name")], "companies");
   const { label } = useLookups();
   const [creating, setCreating] = useState(false);
 
   if (!isSuperAdmin) {
-    if (!companyId) return <div className="state empty">Select a company in the sidebar.</div>;
-    return <CompanyDetail id={companyId} />;
+    return (
+      <>
+        {/* Owners on a plan with several companies can add their own. */}
+        {account && (account.plan === "FULL" || account.companyIds.length > 1) && <div className="form-actions"><Button onClick={() => setCreating(true)}>Add another company</Button></div>}
+        {companyId ? <CompanyDetail id={companyId} /> : <div className="state empty">Select a company in the sidebar.</div>}
+        {creating && <CompanyForm onClose={() => setCreating(false)} onSaved={(id) => { setCreating(false); setCompanyId(id); }} />}
+      </>
+    );
   }
   return (
     <>

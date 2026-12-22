@@ -130,7 +130,8 @@ function Users() {
 }
 
 function MemberForm({ companyId, initial, establishments, onClose, onSaved }: { companyId: string; initial?: WithId<Member>; establishments: Array<WithId<{ name: string }>>; onClose: () => void; onSaved: (text: string, link?: string) => void }) {
-  const { isSuperAdmin } = useSession();
+  const { isSuperAdmin, account } = useSession();
+  const managesAdmins = isSuperAdmin || !!account?.companyIds.includes(companyId);
   const [email, setEmail] = useState(initial?.email ?? "");
   const [displayName, setDisplayName] = useState(initial?.displayName ?? "");
   const [roles, setRoles] = useState<string[]>(initial?.roles ?? []);
@@ -140,7 +141,7 @@ function MemberForm({ companyId, initial, establishments, onClose, onSaved }: { 
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const roleOptions = COMPANY_ROLES.filter((r) => isSuperAdmin || r !== "COMPANY_ADMIN" || initial?.roles.includes("COMPANY_ADMIN")).map((r) => ({ value: r, label: ROLE_LABELS[r] }));
+  const roleOptions = COMPANY_ROLES.filter((r) => managesAdmins || r !== "COMPANY_ADMIN" || initial?.roles.includes("COMPANY_ADMIN")).map((r) => ({ value: r, label: ROLE_LABELS[r] }));
   const conflicting = roles.includes("MAKER") && (roles.includes("CHECKER") || roles.includes("APPROVER"));
   const isNew = !initial;
   const settingPassword = isNew && isSuperAdmin && setup === "PASSWORD";
@@ -184,7 +185,7 @@ function MemberForm({ companyId, initial, establishments, onClose, onSaved }: { 
         <TextField label="Name" value={displayName} onChange={setDisplayName} required />
       </div>
       <CheckboxGroup label="Roles" value={roles} onChange={setRoles} options={roleOptions} required />
-      {!isSuperAdmin && <small className="hint">Only a Super Admin can grant or remove the Company Admin role.</small>}
+      {!managesAdmins && <small className="hint">Only the account owner can grant or remove the Company Admin role.</small>}
       {conflicting && <Banner kind="info">This user can make and also check or approve. The system still stops anyone from checking or approving their own submission.</Banner>}
       <CheckboxGroup label="Establishment access" hint="Leave all unticked for access to every establishment and company-level records." value={establishmentIds} onChange={setEstablishmentIds} options={establishments.map((e) => ({ value: e.id, label: e.name }))} />
       <Toggle label="Active member" checked={active} onChange={setActive} hint="Inactive members lose access to this company immediately" />
@@ -211,7 +212,7 @@ const EMULATOR_EMAIL_NOTE = usingEmulators ? " (Practice server: no real email i
 
 /** Where the password page sends the user afterwards: the console for administrators, nowhere for app users. */
 function loginLinkSettings(roles: string[]): ActionCodeSettings | undefined {
-  return roles.includes("COMPANY_ADMIN") ? { url: `${window.location.origin}/` } : undefined;
+  return roles.includes("COMPANY_ADMIN") ? { url: `${window.location.origin}/login` } : undefined;
 }
 
 function NewPasswordField({ value, onChange }: { value: string; onChange: (v: string) => void }) {

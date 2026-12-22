@@ -8,6 +8,8 @@ import { onAuthStateChanged, User } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
 import type { CompanyRole } from "@domain/types";
 import { auth, db } from "./firebase";
+import { useDocument, WithId } from "./hooks";
+import type { Account } from "../pages/Billing";
 
 export interface Membership {
   companyName: string;
@@ -35,6 +37,8 @@ interface SessionState {
   isSuperAdmin: boolean;
   isCompanyAdmin: boolean;
   hasRole: (...roles: CompanyRole[]) => boolean;
+  /** The customer account this user owns, if any. */
+  account: WithId<Account> | null;
 }
 
 const SessionContext = createContext<SessionState | null>(null);
@@ -77,6 +81,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }, [user]);
 
+  const account = useDocument<Account>(user && profile && profile.active !== false ? `accounts/${user.uid}` : null).data;
+
+  // With only one company there is nothing to choose.
+  useEffect(() => {
+    if (!profile || profile.superAdmin) return;
+    const mine = Object.entries(profile.memberships ?? {}).filter(([, m]) => m.active !== false && m.roles?.includes("COMPANY_ADMIN"));
+    if (mine.length === 1 && companyId !== mine[0][0]) setCompanyId(mine[0][0]);
+  }, [profile, companyId]);
+
   const setCompanyId = (id: string | null) => {
     setCompanyIdState(id);
     if (id) localStorage.setItem(COMPANY_KEY, id);
@@ -99,8 +112,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       isSuperAdmin,
       isCompanyAdmin: roles.includes("COMPANY_ADMIN"),
       hasRole: (...r: CompanyRole[]) => r.some((x) => roles.includes(x)),
+      account,
     };
-  }, [user, profile, authReady, profileLoading, error, companyId]);
+  }, [user, profile, authReady, profileLoading, error, companyId, account]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

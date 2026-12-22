@@ -26,7 +26,7 @@ function field(page: Page, label: string) {
 }
 
 async function signIn(page: Page, who: string) {
-  await page.goto("/");
+  await page.goto("/login");
   await field(page, "Email").fill(`${who}@demo.local`);
   await field(page, "Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
