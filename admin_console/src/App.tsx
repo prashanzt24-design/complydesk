@@ -6,6 +6,7 @@ import { SessionProvider, useSession } from "./lib/session";
 import { Layout } from "./components/Layout";
 import { Button, ErrorBox, Loading } from "./components/ui";
 import { Login } from "./pages/Login";
+import { SetPassword } from "./pages/SetPassword";
 import { DashboardPage } from "./pages/Dashboard";
 import { CompaniesPage, CompanyRoute } from "./pages/Companies";
 import { UsersPage } from "./pages/Users";
@@ -73,9 +74,18 @@ function Gate() {
 export function App() {
   return (
     <BrowserRouter>
-      <SessionProvider>
-        <Gate />
-      </SessionProvider>
+      <Routes>
+        {/* Opened from a login link, signed out: no session needed. */}
+        <Route path="/set-password" element={<SetPassword />} />
+        <Route
+          path="*"
+          element={
+            <SessionProvider>
+              <Gate />
+            </SessionProvider>
+          }
+        />
+      </Routes>
     </BrowserRouter>
   );
 }

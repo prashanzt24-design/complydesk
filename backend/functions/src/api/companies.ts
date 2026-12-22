@@ -4,6 +4,7 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { onCall } from "firebase-functions/v2/https";
 import { logger } from "firebase-functions/v2";
+import { passwordProblems } from "../domain/passwords";
 import { COMPANY_ROLES, CompanyRole } from "../domain/types";
 import { requireCaller, requireCompanyCaller, requireSuperAdmin } from "../services/access";
 import { writeAudit } from "../services/audit";
@@ -174,7 +175,8 @@ export const upsertEstablishment = onCall(opts, async (request) => {
 /**
  * Company Admin (or Super Admin): add or update a member. Only a Super Admin
  * may grant or remove the COMPANY_ADMIN role. Users cannot change their own
- * membership. New users receive a password set-up link.
+ * membership. New users receive a password set-up link, unless a Super Admin
+ * sets their first password (optional `password`, new users only).
  */
 export const upsertMember = onCall(opts, async (request) => {
   const input = Input.of(request.data);
@@ -189,6 +191,8 @@ export const upsertMember = onCall(opts, async (request) => {
   if (badRole) throw fail.invalid(`Unknown role ${badRole}`);
   const establishmentIds = input.stringList("establishmentIds", 200, 200);
   const active = input.optBool("active", true);
+  const password = readPassword(input, "password", false);
+  if (password !== null && !caller.superAdmin) throw fail.denied("Only a Super Admin can set a user's password");
 
   // Validate establishments exist.
   if (establishmentIds.length) {
@@ -199,17 +203,22 @@ export const upsertMember = onCall(opts, async (request) => {
 
   let user;
   let passwordSetupLink: string | null = null;
+  let created = false;
   try {
     user = await auth.getUserByEmail(email);
   } catch (e: unknown) {
     if ((e as { code?: string }).code !== "auth/user-not-found") throw e;
-    user = await auth.createUser({ email, displayName, emailVerified: false, disabled: false });
-    try {
-      passwordSetupLink = await auth.generatePasswordResetLink(email);
-    } catch (linkError) {
-      logger.warn("Could not generate password set-up link", { email, error: String(linkError) });
+    user = await auth.createUser({ email, displayName, emailVerified: false, disabled: false, ...(password !== null ? { password } : {}) });
+    created = true;
+    if (password === null) {
+      try {
+        passwordSetupLink = await auth.generatePasswordResetLink(email);
+      } catch (linkError) {
+        logger.warn("Could not generate password set-up link", { email, error: String(linkError) });
+      }
     }
   }
+  if (password !== null && !created) throw fail.conflict("This user already has an account. Use Login and password on the Users page to change their password.");
   if (user.uid === caller.uid) throw fail.denied("You cannot change your own membership. Ask another administrator.");
 
   const companyRef = db.doc(`companies/${companyId}`);
@@ -235,11 +244,78 @@ export const upsertMember = onCall(opts, async (request) => {
       recordId: user.uid,
       companyId,
       previous: before.exists ? pick(before.data() ?? {}, ["roles", "establishmentIds", "active", "displayName"]) : null,
-      next: { email, roles, establishmentIds, active, displayName },
+      next: { email, roles, establishmentIds, active, displayName, ...(password !== null ? { passwordSetBy: "SUPER_ADMIN" } : {}) },
     });
   });
   return { uid: user.uid, passwordSetupLink };
 });
+
+/** Reads a password exactly as typed (never trimmed) and checks the password rules. */
+function readPassword(input: Input, key: string, required: true): string;
+function readPassword(input: Input, key: string, required: false): string | null;
+function readPassword(input: Input, key: string, required: boolean): string | null {
+  const v = input.raw(key);
+  if (v === undefined || v === null || v === "") {
+    if (required) throw fail.invalid("Enter a password");
+    return null;
+  }
+  if (typeof v !== "string") throw fail.invalid("The password must be text");
+  const problems = passwordProblems(v);
+  if (problems.length) throw fail.invalid(`The password is not strong enough: ${problems.join("; ")}`);
+  return v;
+}
+
+async function getUserOrFail(uid: string) {
+  return auth.getUser(uid).catch((e: unknown) => {
+    if ((e as { code?: string }).code === "auth/user-not-found") throw fail.notFound("User");
+    throw e;
+  });
+}
+
+/**
+ * Super Admin: issue a login link for a user. The link opens a page where the
+ * user chooses a new password; it expires, and a newer link replaces it.
+ * delivery "COPY" returns the link to share by hand. "EMAIL" checks access and
+ * records the request; the console then asks Firebase Authentication to email
+ * the same kind of link to the user's address.
+ */
+export const issueLoginLink = onCall(opts, async (request) => {
+  const caller = await requireSuperAdmin(request);
+  const input = Input.of(request.data);
+  const uid = input.id("uid");
+  const delivery = input.oneOf("delivery", ["EMAIL", "COPY"] as const);
+  const continueUrl = input.optString("continueUrl", 500);
+  if (continueUrl && !/^https?:\/\/\S+$/.test(continueUrl)) throw fail.invalid("continueUrl must be a web address");
+  const user = await getUserOrFail(uid);
+  if (!user.email) throw fail.invalid("This user has no email address");
+  if (user.disabled) throw fail.conflict("This account is deactivated. Reactivate it before sending a login link.");
+  const link = delivery === "COPY" ? await auth.generatePasswordResetLink(user.email, continueUrl ? { url: continueUrl } : undefined) : null;
+  const batch = db.batch();
+  writeAudit(batch, caller, { action: delivery === "EMAIL" ? "LOGIN_LINK_EMAILED" : "LOGIN_LINK_ISSUED", recordType: "user", recordId: uid, companyId: null, next: { email: user.email } });
+  await batch.commit();
+  return { email: user.email, link };
+});
+
+/**
+ * Super Admin: set a new password for another user. The user is signed out on
+ * every device and signs in again with the new password. ComplyDesk never
+ * stores or logs the password.
+ */
+export const setUserPassword = onCall(opts, async (request) => {
+  const caller = await requireSuperAdmin(request);
+  const input = Input.of(request.data);
+  const uid = input.id("uid");
+  if (uid === caller.uid) throw fail.denied("Change your own password with Forgot password on the sign-in page");
+  const password = readPassword(input, "password", true);
+  const user = await getUserOrFail(uid);
+  await auth.updateUser(uid, { password });
+  await auth.revokeRefreshTokens(uid);
+  const batch = db.batch();
+  writeAudit(batch, caller, { action: "PASSWORD_SET_BY_SUPER_ADMIN", recordType: "user", recordId: uid, companyId: null, next: { email: user.email ?? null } });
+  await batch.commit();
+  return { ok: true };
+});
+
 
 /** Super Admin: activate / deactivate a platform user everywhere (immediate access revocation). */
 export const setUserActive = onCall(opts, async (request) => {

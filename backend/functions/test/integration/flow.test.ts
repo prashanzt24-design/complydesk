@@ -135,6 +135,64 @@ describe("company set-up", () => {
   });
 });
 
+/** Signs in through the Auth emulator's REST API; resolves to true when the password works. */
+async function canSignIn(email: string, password: string): Promise<boolean> {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const r = await fetch(`http://${host}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password, returnSecureToken: true }),
+  });
+  return r.ok;
+}
+
+describe("Super Admin user passwords and login links", () => {
+  it("lets a Super Admin create a user with a first password", async () => {
+    const r = await api.upsertMember.run(req(SUPER, { companyId, email: "newstarter@test.local", displayName: "New Starter", roles: ["AUDITOR"], password: "Starter123" }));
+    expect(r.passwordSetupLink).toBeNull();
+    expect(await canSignIn("newstarter@test.local", "Starter123")).toBe(true);
+    const audit = await db.collection("auditLogs").where("recordId", "==", r.uid).where("action", "==", "MEMBER_ADDED").get();
+    expect(audit.docs[0].get("next")).not.toHaveProperty("password");
+    expect(audit.docs[0].get("next.passwordSetBy")).toBe("SUPER_ADMIN");
+  });
+
+  it("refuses a weak first password, a password from a Company Admin, and a password for an existing account", async () => {
+    await expectError(api.upsertMember.run(req(SUPER, { companyId, email: "weak@test.local", displayName: "Weak", roles: ["AUDITOR"], password: "short" })), "invalid-argument", /at least 8 characters/);
+    await expectError(api.upsertMember.run(req(uids.admin1, { companyId, email: "byadmin@test.local", displayName: "By Admin", roles: ["AUDITOR"], password: "Starter123" })), "permission-denied");
+    await expectError(api.upsertMember.run(req(SUPER, { companyId, email: "maker@test.local", displayName: "maker", roles: ["MAKER"], password: "Another123" })), "failed-precondition");
+  });
+
+  it("lets a Super Admin set a new password, which signs the user out everywhere", async () => {
+    const before = (await auth.getUser(uids.auditor)).tokensValidAfterTime;
+    await new Promise((r) => setTimeout(r, 1100));
+    await api.setUserPassword.run(req(SUPER, { uid: uids.auditor, password: "Changed456" }));
+    expect(await canSignIn("auditor@test.local", "Changed456")).toBe(true);
+    expect((await auth.getUser(uids.auditor)).tokensValidAfterTime).not.toBe(before);
+    const audit = await db.collection("auditLogs").where("recordId", "==", uids.auditor).where("action", "==", "PASSWORD_SET_BY_SUPER_ADMIN").get();
+    expect(audit.size).toBe(1);
+    expect(JSON.stringify(audit.docs[0].data())).not.toContain("Changed456");
+  });
+
+  it("keeps password changes to Super Admins, with strong passwords, for other users", async () => {
+    await expectError(api.setUserPassword.run(req(uids.admin1, { uid: uids.maker, password: "Changed456" })), "permission-denied");
+    await expectError(api.setUserPassword.run(req(SUPER, { uid: uids.maker, password: "changed456" })), "invalid-argument", /capital letter/);
+    await expectError(api.setUserPassword.run(req(SUPER, { uid: SUPER, password: "Changed456" })), "permission-denied");
+    await expectError(api.setUserPassword.run(req(SUPER, { uid: "no-such-user", password: "Changed456" })), "not-found");
+  });
+
+  it("issues a login link to copy, or records an emailed one", async () => {
+    const copy = await api.issueLoginLink.run(req(SUPER, { uid: uids.checker, delivery: "COPY", continueUrl: "http://localhost:5173/" }));
+    expect(copy.email).toBe("checker@test.local");
+    expect(copy.link).toMatch(/oobCode=/);
+    const emailed = await api.issueLoginLink.run(req(SUPER, { uid: uids.checker, delivery: "EMAIL" }));
+    expect(emailed.link).toBeNull();
+    const actions = (await db.collection("auditLogs").where("recordId", "==", uids.checker).get()).docs.map((d) => d.get("action"));
+    expect(actions).toEqual(expect.arrayContaining(["LOGIN_LINK_ISSUED", "LOGIN_LINK_EMAILED"]));
+    await expectError(api.issueLoginLink.run(req(uids.admin1, { uid: uids.checker, delivery: "COPY" })), "permission-denied");
+    await expectError(api.issueLoginLink.run(req(SUPER, { uid: uids.checker, delivery: "COPY", continueUrl: "javascript:alert(1)" })), "invalid-argument");
+  });
+});
+
 describe("compliance definitions", () => {
   it("creates a definition pending approval and blocks self-approval", async () => {
     const r = await api.saveDefinition.run(req(uids.admin1, { companyId, content: definitionContent() }));

@@ -101,7 +101,8 @@ Push notifications: set `complydesk.firebase.senderId` to the project number (Pr
 
 1. Review **Frequency, criticality and lists** (for example add your industries or holidays).
 2. Add **Statutory references** and **Compliance templates** if you want recommendations.
-3. Create a **company**, its **establishments** and **users** (a password set-up link is shown for each new user).
+3. Create a **company**, its **establishments** and **users**. For each new user choose how they get their login: an emailed link, a link to copy and send yourself, or (Super Admin only) a password you set now. Later, a Super Admin can use **Login and password…** on Users and roles to send a new login link or set a new password.
+   Copied links open the console's own **Set your password** page (`/set-password`). To make emailed links open it too, go to Authentication → Templates → Password reset → Customise action URL and enter `https://<console-domain>/set-password`.
 4. Create or import **compliance definitions**, have a second Company Admin approve them, then **Generate obligations** from the Applicability page.
 
 ## Local development

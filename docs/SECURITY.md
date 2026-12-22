@@ -2,7 +2,7 @@
 
 ## Authentication
 
-Firebase Authentication with email and password. New users are created by an administrator and receive a password set-up link; there is no self-registration into a company. Deactivating a user (`setUserActive`) disables the Auth account, revokes refresh tokens and deletes the user's push device registrations; existing ID tokens expire within an hour, and every callable and Firestore rule additionally checks `users/{uid}.active`.
+Firebase Authentication with email and password. New users are created by an administrator and receive a password set-up link; there is no self-registration into a company. Only a Super Admin can set another user's password (`upsertMember` with `password` for a new account, `setUserPassword` for an existing one; it revokes refresh tokens) or issue a login link (`issueLoginLink`). Passwords must have 8+ characters with upper and lower case letters and a number; they are never stored or written to the audit log, which records only that the action happened. Deactivating a user (`setUserActive`) disables the Auth account, revokes refresh tokens and deletes the user's push device registrations; existing ID tokens expire within an hour, and every callable and Firestore rule additionally checks `users/{uid}.active`.
 
 ## Authorisation
 

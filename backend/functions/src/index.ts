@@ -3,7 +3,7 @@
  * Cloud Functions (region asia-south1). Clients only read Firestore directly;
  * every change goes through one of these server-authorised functions.
  */
-export { createCompany, updateCompany, setCompanyStatus, upsertEstablishment, upsertMember, setUserActive, setSuperAdmin, updateMyProfile } from "./api/companies";
+export { createCompany, updateCompany, setCompanyStatus, upsertEstablishment, upsertMember, setUserActive, setSuperAdmin, updateMyProfile, issueLoginLink, setUserPassword } from "./api/companies";
 export { saveLookups, saveSystemSettings, saveNotificationSettings, saveStatutoryReference, saveTemplate, loadFactoryLibrary } from "./api/config";
 export { saveDefinition, decideDefinition, setDefinitionStatus, duplicateDefinition, importDefinitions } from "./api/definitions";
 export { generateRecommendations, decideRecommendation } from "./api/recommendations";
